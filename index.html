@@ -1114,17 +1114,25 @@ tbody tr:hover td:has(.empty) { background: transparent; }
   }
   $('ventasQ').addEventListener('input', () => { delete lim.ventas; renderVentas(); labelTables(); });
 
-  // al aprobar, cada parte queda topada por el plan del vendedor
-  const capFor = (vid) => { const t = tarifaOf(vid); return t == null ? 0 : t; };
+  // Lo que se reparte en una venta depende de su ganancia bruta:
+  //   menos de $2,000 -> la tarifa del plan del vendedor (por ejemplo $700)
+  //   $2,000 exactos  -> el 40% de la ganancia bruta
+  //   más de $2,000   -> el 50% de la ganancia bruta
+  // y nunca menos que la tarifa de su plan. Al aprobar, el reparto queda topado por esa cifra.
+  const capFor = (vid, bruta = 0) => {
+    const t = tarifaOf(vid); if (t == null) return 0;
+    const b = Number(bruta) || 0, pct = b > 2000 ? b * 0.5 : b === 2000 ? b * 0.4 : 0;
+    return Math.max(t, Math.round(pct * 100) / 100);
+  };
   const decide = (s, estado) => {
-    const tope = s.reparto.length ? capFor(s.reparto[0].vendedorId) : 0, tot = sum(s.reparto, r => Number(r.monto) || 0), k = tot > tope && tot > 0 ? tope / tot : 1;
+    const tope = s.reparto.length ? capFor(s.reparto[0].vendedorId, s.gananciaBruta) : 0, tot = sum(s.reparto, r => Number(r.monto) || 0), k = tot > tope && tot > 0 ? tope / tot : 1;
     const reparto = Object.fromEntries(s.reparto.map(r => [r.vendedorId, Math.round((Number(r.monto) || 0) * k * 100) / 100]));
     return db.doc('aprobaciones/' + s.id).set({ estado, reparto, por: state.uid, cuando: Date.now() })
       .catch(e => showStatus('No se pudo guardar la aprobación: ' + (e && e.message || 'error')));
   };
 
   // ---------- reparto en el formulario ----------
-  let draft = [];
+  let draft = [], capVisto = 0;
   const brutaVal = () => Number($('sBruta').value) || 0;
   const draftSum = () => sum(draft, d => d.monto);
   const activeSellers = () => sortedProfiles().filter(v => !v.baja && planOf(v.id));
@@ -1135,8 +1143,8 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     if (opts.some(v => v.id === cur)) a.value = cur;
     $('rAddBtn').disabled = !opts.length;
   }
-  // el tope es por venta, no por vendedor: lo marca el plan del vendedor principal (el primero) y se reparte entre todos
-  const saleCap = () => draft.length ? capFor(draft[0].vid) : 0;
+  // el tope es por venta, no por vendedor: lo marcan el plan del vendedor principal (el primero) y la ganancia bruta, y se reparte entre todos
+  const saleCap = () => draft.length ? capFor(draft[0].vid, brutaVal()) : 0;
   function equalSplit() {
     const n = draft.length; if (!n) return;
     const b = brutaVal(), lim = b > 0 ? Math.min(saleCap(), b) : saleCap();
@@ -1163,6 +1171,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
         fixed ? el('span') : el('button', { class: 'btn danger small', type: 'button', text: 'Quitar', onclick: () => { draft = draft.filter(x => x !== d); equalSplit(); renderReparto(); } })
       ]);
     }));
+    capVisto = saleCap();
     repartoResumen(); fillAdd();
   }
   function addSeller(vid) {
@@ -1174,11 +1183,17 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     const before = draft.length;
     draft = draft.filter(d => planOf(d.vid) && profileById(d.vid));
     let changed = draft.length !== before;
-    if (!state.isAdmin && meId() && myProfile() && planOf(meId()) && !draft.some(d => d.vid === meId())) { draft.unshift({ vid: meId(), monto: capFor(meId()) }); changed = true; }
+    if (!state.isAdmin && meId() && myProfile() && planOf(meId()) && !draft.some(d => d.vid === meId())) { draft.unshift({ vid: meId(), monto: capFor(meId(), brutaVal()) }); changed = true; }
     if (changed || $('rRows').childElementCount !== draft.length) renderReparto();
   }
   $('rAddBtn').addEventListener('click', () => { if (addSeller($('rAdd').value)) renderReparto(); });
-  $('sBruta').addEventListener('input', repartoResumen);
+  // al cambiar la ganancia bruta puede cambiar lo que se reparte: se recalcula el reparto
+
+  $('sBruta').addEventListener('input', () => {
+    const cap = saleCap();
+    if (draft.length && cap !== capVisto) { equalSplit(); renderReparto(); } else repartoResumen();
+    capVisto = cap;
+  });
   $('sPTipo').addEventListener('change', () => { $('sPMontoWrap').hidden = !$('sPTipo').value; if ($('sPTipo').value) $('sPMonto').focus(); });
 
   // ---------- escanear documento ----------
