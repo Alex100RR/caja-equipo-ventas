@@ -1,0 +1,127 @@
+// Piezas comunes del backend: conexión a Neon, sesión y permisos.
+import { neon } from '@neondatabase/serverless';
+import { SignJWT, jwtVerify, createRemoteJWKSet } from 'jose';
+
+export const sql = neon(process.env.DATABASE_URL);
+
+const COOKIE = 'caja_s';
+const DAYS = 30;
+const secret = () => new TextEncoder().encode(process.env.SESSION_SECRET || '');
+const admins = () => String(process.env.ADMIN_EMAILS || '').toLowerCase().split(/[\s,;]+/).filter(Boolean);
+export const normCorreo = (t) => String(t || '').trim().toLowerCase();
+
+export const send = (res, status, body) => { res.statusCode = status; res.setHeader('content-type', 'application/json; charset=utf-8'); res.setHeader('cache-control', 'no-store'); res.end(JSON.stringify(body)); };
+export const fail = (res, status, error) => send(res, status, { error });
+
+// Las escrituras llevan un encabezado propio: un formulario de otro sitio no puede mandarlo.
+export const okPost = (req) => req.method === 'POST' && req.headers['x-caja'] === '1' && String(req.headers['content-type'] || '').includes('application/json');
+
+// ---------- sesión ----------
+const googleKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'));
+export async function verifyGoogle(credential) {
+  const { payload } = await jwtVerify(String(credential || ''), googleKeys, {
+    issuer: ['https://accounts.google.com', 'accounts.google.com'], audience: process.env.GOOGLE_CLIENT_ID
+  });
+  if (!payload.sub || !payload.email || payload.email_verified !== true) throw new Error('correo sin verificar');
+  return { uid: 'g' + payload.sub, email: normCorreo(payload.email), name: String(payload.name || ''), picture: String(payload.picture || '') };
+}
+
+const cookieLine = (value, maxAge) => `${COOKIE}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+export async function startSession(res, u) {
+  const token = await new SignJWT({ email: u.email, name: u.name, picture: u.picture })
+    .setProtectedHeader({ alg: 'HS256' }).setSubject(u.uid).setIssuedAt().setExpirationTime(`${DAYS}d`).sign(secret());
+  res.setHeader('set-cookie', cookieLine(token, DAYS * 86400));
+}
+export const endSession = (res) => res.setHeader('set-cookie', cookieLine('', 0));
+
+export async function getUser(req) {
+  if (!process.env.SESSION_SECRET) return null;
+  const m = String(req.headers.cookie || '').match(new RegExp('(?:^|;\\s*)' + COOKIE + '=([^;]+)'));
+  if (!m) return null;
+  try {
+    const { payload } = await jwtVerify(m[1], secret(), { algorithms: ['HS256'] });
+    const email = normCorreo(payload.email);
+    return { uid: String(payload.sub), email, name: String(payload.name || ''), picture: String(payload.picture || ''), isAdmin: admins().includes(email) };
+  } catch (e) { return null; }
+}
+
+// ---------- quién es quién ----------
+// Igual que en la app: un usuario creado por el administrador (manual) queda vinculado a una cuenta por su campo "cuenta".
+export async function contexto(user) {
+  const rows = await sql`select path, data from docs where coll = 'vendedores' and not gone`;
+  const profiles = rows.map(r => ({ id: r.path.slice('vendedores/'.length), ...r.data }));
+  const linked = profiles.find(p => p.cuenta === user.uid && !p.baja);
+  const own = profiles.find(p => p.id === user.uid);
+  let member = user.isAdmin || !!linked;
+  if (!member && own && !own.baja) member = (await sql`select 1 from docs where path = ${'planes/' + user.uid} and not gone`).length > 0;
+  const meId = linked ? linked.id : user.uid;
+  return { profiles, linked, own, member, meId, mine: new Set([user.uid, meId]) };
+}
+
+// La primera vez que entra alguien cuyo correo de Google coincide con el de un usuario del equipo, queda vinculado solo.
+export async function autoVincular(user, ctx) {
+  if (user.isAdmin || ctx.member) return ctx;
+  const p = ctx.profiles.find(x => x.manual && !x.baja && !x.cuenta && normCorreo(x.correo) === user.email);
+  if (!p) return ctx;
+  const cuenta = JSON.stringify({ nombre: p.nombre || user.name || '', correo: user.email, telefono: '', creado: Date.now() });
+  await sql.transaction([
+    sql`insert into docs (path, coll, data, ver) values (${'vendedores/' + user.uid}, 'vendedores', ${cuenta}::jsonb, nextval('docs_ver'))
+        on conflict (path) do update set data = docs.data || ${JSON.stringify({ correo: user.email })}::jsonb, ver = nextval('docs_ver'), gone = false`,
+    sql`update docs set data = data || ${JSON.stringify({ cuenta: user.uid })}::jsonb, ver = nextval('docs_ver') where path = ${'vendedores/' + p.id} and not gone`
+  ]);
+  return contexto(user);
+}
+
+// ---------- permisos ----------
+const ID = '[A-Za-z0-9_.-]{1,80}';
+const RE_DOC = new RegExp(`^(?:(config|planes|aprobaciones|cheques|pagos|fbads|vendedores)/${ID}|vendedores/${ID}/ventas/${ID})$`);
+const RE_COLL = new RegExp(`^(?:pagos|vendedores|vendedores/${ID}/ventas)$`);
+export const esDoc = (p) => typeof p === 'string' && RE_DOC.test(p);
+export const esColl = (p) => typeof p === 'string' && RE_COLL.test(p);
+export const collOf = (p) => p.slice(0, p.lastIndexOf('/'));
+
+const participa = (s, owner, mine) => Array.isArray(s.reparto) ? s.reparto.some(r => r && mine.has(r.vendedorId)) : mine.has(owner);
+
+// Lo que un usuario puede leer de un documento: el documento, una versión recortada, o null.
+export function visible(user, ctx, path, data) {
+  if (user.isAdmin) return data;
+  if (!ctx.member) return null;
+  const seg = path.split('/');
+  if (seg[0] === 'fbads') return null;
+  if (seg[0] === 'pagos') return ctx.mine.has(data.vendedorId) ? data : null;
+  if (seg[0] === 'vendedores' && seg.length === 2) {
+    if (ctx.mine.has(seg[1])) return data;
+    const { correo, telefono, ...resto } = data;   // los datos de contacto de los compañeros no salen
+    return resto;
+  }
+  if (seg[0] === 'vendedores' && seg[2] === 'ventas') {
+    if (data.borrada) return data;
+    if (data.lote && typeof data.lote === 'object') return { ...data, lote: Object.fromEntries(Object.entries(data.lote).filter(([, v]) => v && typeof v === 'object' && participa(v, seg[1], ctx.mine))) };
+    return participa(data, seg[1], ctx.mine) ? data : null;
+  }
+  return data;
+}
+
+// ¿Puede escribir? Devuelve un mensaje de error, o '' si puede.
+export async function puedeEscribir(user, ctx, op, path, data) {
+  if (user.isAdmin) return '';
+  if (!ctx.member) return 'tu cuenta no está en el equipo';
+  const seg = path.split('/');
+  if (seg[0] === 'vendedores' && seg.length === 2 && seg[1] === user.uid && (op === 'set' || op === 'update')) {
+    const extra = Object.keys(data).filter(k => !['nombre', 'telefono', 'correo', 'creado'].includes(k));
+    return extra.length ? 'no puedes cambiar ese dato de tu perfil' : '';
+  }
+  if (seg[0] === 'vendedores' && seg[2] === 'ventas' && seg[1] === user.uid) {
+    if (op !== 'add') {
+      const ap = await sql`select data from docs where path = ${'aprobaciones/' + seg[3]} and not gone`;
+      if (ap.length && ap[0].data.estado === 'aprobada') return 'la venta ya está aprobada; solo el administrador puede cambiarla';
+    }
+    if (op === 'delete') return '';
+    if (op !== 'update' || data.reparto !== undefined) {
+      if (!Array.isArray(data.reparto) || !data.reparto.some(r => r && r.vendedorId === ctx.meId)) return 'debes participar en la venta que reportas';
+    }
+    if (data.gananciaBruta !== undefined && !(Number(data.gananciaBruta) > 0 && Number(data.gananciaBruta) <= 2000)) return 'la ganancia bruta debe estar entre $0 y $2,000';
+    return '';
+  }
+  return 'solo el administrador puede hacer ese cambio';
+}

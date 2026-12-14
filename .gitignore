@@ -1,2 +1,5 @@
 *.zip
 .vercel
+.env*
+node_modules
+.env*

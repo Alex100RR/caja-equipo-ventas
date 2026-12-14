@@ -334,7 +334,9 @@ tbody tr:hover td:has(.empty) { background: transparent; }
       <label class="f" id="lComoWrap" hidden>Como vendedor, ver la vista de<select id="lComo"></select></label>
       <button class="btn" type="submit" id="lSubmit" hidden>Vendedor</button>
       <button class="btn" type="button" id="lAdmin" hidden>Administrador</button>
+      <div id="gSign" hidden></div>
       <span class="msg" id="lMsg"></span>
+      <button class="btn ghost small" type="button" id="gOut" hidden>Usar otra cuenta de Google</button>
     </form>
   </div>
 </section>
@@ -1675,7 +1677,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     const p = myProfile();
     const pideCorreo = c === 'new' || c === 'pending';
     $('lWho').hidden = !state.meName || c === 'blocked' || c === 'loading';
-    $('lWho').textContent = state.meName ? `Cuenta de Claude: ${state.meName}` + (c === 'admin' ? ' · Administrador' : '') : '';
+    $('lWho').textContent = state.meName ? `Cuenta de ${state.nube ? 'Google' : 'Claude'}: ${state.meName}` + (c === 'admin' ? ' · Administrador' : '') : '';
     $('lIntro').textContent = ({
       blocked: state.loginBlock,
       loading: state.slow ? 'Los datos tardan en cargar. Revisa tu conexión; esta pantalla se actualiza sola.' : 'Cargando…',
@@ -1729,7 +1731,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
 
   $('lAdmin').addEventListener('click', () => {
     if (!state.loaded) return;
-    if (!state.realAdmin) return formMsg('lMsg', 'Esta cuenta de Claude no es la del administrador. Solo la cuenta dueña de la página puede entrar como administrador.', true);
+    if (!state.realAdmin) return formMsg('lMsg', state.nube ? 'Esta cuenta de Google no es la del administrador.' : 'Esta cuenta de Claude no es la del administrador. Solo la cuenta dueña de la página puede entrar como administrador.', true);
     state.isAdmin = true; state.verComo = ''; state.entered = true; formMsg('lMsg', ''); window.scrollTo(0, 0); render();
   });
   $('logoutBtn').addEventListener('click', () => { state.entered = false; state.loginTry = ''; state.verComo = ''; state.isAdmin = state.realAdmin; formMsg('lMsg', ''); render(); window.scrollTo(0, 0); });
@@ -1762,8 +1764,103 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     for (const vid of Object.keys(subs)) if (!ids.includes(vid)) { subs[vid](); delete subs[vid]; delete state.ventasPorVend[vid]; }
   }
 
+  // ---------- nube: base de datos propia (Vercel + Neon) y entrada con Google ----------
+  // Ofrece lo mismo que la base de Claude (doc / collection, set / update / delete / add / onSnapshot) hablando con /api/db.
+  // Los cambios de otras personas llegan preguntando cada pocos segundos qué cambió desde la última versión vista.
+  function nubeDb() {
+    const cache = new Map(), oyentes = new Set();
+    let ver = 0, cargando = null, listo = false;
+    const collOf = (p) => p.slice(0, p.lastIndexOf('/'));
+    const docSnap = (p) => ({ id: p.slice(p.lastIndexOf('/') + 1), exists: cache.has(p), data: () => cache.get(p) });
+    const snapOf = (o) => o.doc ? docSnap(o.path) : { docs: [...cache.keys()].filter(p => collOf(p) === o.path).map(docSnap) };
+    const avisar = (paths) => { for (const o of [...oyentes]) if (!paths || paths.some(p => o.doc ? p === o.path : collOf(p) === o.path)) o.fn(snapOf(o)); };
+    const pull = () => cargando || (cargando = (async () => {
+      const r = await fetch('/api/db?since=' + ver, { headers: { accept: 'application/json' } });
+      if (r.status === 401 || r.status === 403) { location.reload(); throw new Error('la sesión terminó'); }
+      if (!r.ok) throw new Error('el servidor no respondió');
+      const j = await r.json(), tocados = [];
+      for (const d of j.docs) { cache.set(d.path, d.data); tocados.push(d.path); }
+      for (const p of j.gone) if (cache.delete(p)) tocados.push(p);
+      ver = j.ver;
+      const primera = !listo; listo = true;
+      if (primera) avisar(null); else if (tocados.length) avisar(tocados);
+    })().finally(() => { cargando = null; }));
+    const primera = pull();
+    primera.catch(() => {});
+    setInterval(() => { if (listo && !document.hidden) pull().catch(() => {}); }, 5000);
+    document.addEventListener('visibilitychange', () => { if (listo && !document.hidden) pull().catch(() => {}); });
+
+    const escribir = async (op, path, data) => {
+      let r, j;
+      try {
+        r = await fetch('/api/db', { method: 'POST', headers: { 'content-type': 'application/json', 'x-caja': '1' }, body: JSON.stringify({ op, path, data }) });
+        j = await r.json();
+      } catch (e) { throw new Error('sin conexión con el servidor'); }
+      if (!r.ok) throw new Error(j && j.error || 'error del servidor');
+      const p = op === 'add' ? `${path}/${j.id}` : path;
+      if (op === 'delete') cache.delete(p); else cache.set(p, op === 'update' ? { ...(cache.get(p) || {}), ...data } : data);
+      avisar([p]);
+      pull().catch(() => {});
+      return { id: j.id };
+    };
+    const oir = (o, err) => {
+      oyentes.add(o);
+      if (listo) o.fn(snapOf(o)); else primera.catch(e => { if (err) err(e); });
+      return () => oyentes.delete(o);
+    };
+    return {
+      doc: (path) => ({ set: (d) => escribir('set', path, d), update: (d) => escribir('update', path, d), delete: () => escribir('delete', path), onSnapshot: (fn, err) => oir({ doc: true, path, fn }, err) }),
+      collection: (path) => ({ add: (d) => escribir('add', path, d), onSnapshot: (fn, err) => oir({ doc: false, path, fn }, err) })
+    };
+  }
+  const nubePost = (url, body) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-caja': '1' }, body: JSON.stringify(body || {}) });
+  // Devuelve null si esta página no tiene backend (se abre fuera de Vercel), 'espera' si falta entrar, o { db, user }.
+  async function nubeStart(block) {
+    let me;
+    try {
+      const r = await fetch('/api/me', { headers: { accept: 'application/json' } });
+      if (!(r.headers.get('content-type') || '').includes('json')) return null;
+      me = await r.json();
+      if (!r.ok || !me.nube) { if (r.status >= 500) { block('No se pudo conectar con la base de datos. Vuelve a abrir el enlace en un momento.'); return 'espera'; } return null; }
+    } catch (e) { return null; }
+    state.nube = true;
+    const salir = $('gOut');
+    salir.addEventListener('click', async () => { try { if (window.google) google.accounts.id.disableAutoSelect(); await nubePost('/api/logout'); } catch (e) { /* se recarga igual */ } location.reload(); });
+    if (!me.user) {
+      if (!me.googleClientId) { block('El inicio de sesión con Google todavía no está configurado en esta página.'); return 'espera'; }
+      block('Entra con tu cuenta de Google.');
+      const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;
+      sc.onerror = () => block('No se pudo cargar el botón de Google. Revisa tu conexión y vuelve a abrir el enlace.');
+      sc.onload = () => {
+        google.accounts.id.initialize({
+          client_id: me.googleClientId, auto_select: true,
+          callback: async (resp) => {
+            formMsg('lMsg', 'Entrando…');
+            try {
+              const r = await nubePost('/api/login', { credential: resp.credential });
+              if (!r.ok) throw new Error((await r.json()).error || 'error');
+              location.reload();
+            } catch (e) { formMsg('lMsg', 'No se pudo entrar: ' + (e && e.message || 'error'), true); }
+          }
+        });
+        $('gSign').hidden = false;
+        google.accounts.id.renderButton($('gSign'), { theme: 'outline', size: 'large', text: 'signin_with', shape: 'rectangular', locale: 'es', width: 300 });
+      };
+      document.head.append(sc);
+      return 'espera';
+    }
+    const u = me.user;
+    if (!u.member) {
+      block(`Tu cuenta ${u.email} no está en el equipo. Pídele al administrador que te agregue con ese correo y vuelve a entrar.`);
+      salir.hidden = false;
+      return 'espera';
+    }
+    salir.hidden = false;
+    return { db: nubeDb(), user: { id: async () => u.uid, canEdit: async () => u.isAdmin, me: async () => ({ name: u.name || u.email, avatarUrl: u.picture }) } };
+  }
+
   // ---------- arranque ----------
-  state.period = ['hoy', 'semana', 'mes', 'anio'].includes(pref('caja.period')) ? pref('caja.period') : 'hoy';
+  state.period =['hoy', 'semana', 'mes', 'anio'].includes(pref('caja.period')) ? pref('caja.period') : 'hoy';
   state.vend = pref('caja.vend') || '';
   $('fPeriod').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.p === state.period)));
   $('sFecha').value = today();
@@ -1799,14 +1896,21 @@ tbody tr:hover td:has(.empty) { background: transparent; }
       };
       document.head.append(sc);
     };
-    if (!window.claude || !window.claude.use) return consulta();
-    try { [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]); } catch (e) { db = user = null; }
+    // En Vercel la página tiene su propia base de datos (Neon) y se entra con Google.
+    const nube = await nubeStart(block);
+    if (nube === 'espera') return;
+    if (nube) { db = nube.db; user = nube.user; }
+    else {
+      if (!window.claude || !window.claude.use) return consulta();
+      try { [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]); } catch (e) { db = user = null; }
+    }
     if (!db || !user) return consulta();
     try { state.uid = await user.id(); } catch (e) { state.uid = null; }
     if (!state.uid) return consulta();
     state.isAdmin = state.realAdmin = !!(await user.canEdit());
     if (state.isAdmin && wantTab === 'equipo') setTab('equipo');
-    window.claude.use('sample').then(async (sm) => {
+    if (state.nube) $('scanBox').hidden = true;   // escanear documentos solo existe dentro de Claude
+    else window.claude.use('sample').then(async (sm) => {
       let ok = false;
       try { ok = !!(sm && (await sm.limits()).images); } catch (e) { ok = false; }
       if (ok) sample = sm; else $('scanBox').hidden = true;
