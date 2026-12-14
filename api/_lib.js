@@ -55,6 +55,8 @@ export async function getUser(req) {
 export async function contexto(user) {
   const rows = await sql`select path, data from docs where coll = 'vendedores' and not gone`;
   const profiles = rows.map(r => ({ id: r.path.slice('vendedores/'.length), ...r.data }));
+  // Además del dueño (ADMIN_EMAILS), es administrador quien tenga un usuario de tipo "admin" con su correo de Google.
+  if (profiles.some(p => p.rol === 'admin' && !p.baja && (p.cuenta === user.uid || (p.manual && normCorreo(p.correo) === user.email)))) user.isAdmin = true;
   const linked = profiles.find(p => p.cuenta === user.uid && !p.baja);
   const own = profiles.find(p => p.id === user.uid);
   let member = user.isAdmin || !!linked;

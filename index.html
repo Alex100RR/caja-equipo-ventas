@@ -120,6 +120,10 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
 .panel > h2, .panel > .ph { font-family: var(--display); font-size: 1.25rem; font-weight: 700; letter-spacing: .005em; margin: 0; padding: 14px 20px 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .panel .ph small { font-family: var(--body); font-weight: 500; color: var(--muted); font-size: 0.88rem; letter-spacing: 0; }
+.solo-nube { display: none !important; }
+body.nube .solo-nube { display: revert !important; }
+body.nube label.f.solo-nube { display: grid !important; }
+#tVend select[id^="rol-"] { width: auto; min-width: 0; }
 .ventas-search { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 0 20px 14px; }
 .ventas-search input { flex: 1 1 260px; max-width: 420px; }
 .ventas-search small { color: var(--muted); font-size: 0.88rem; }
@@ -558,16 +562,17 @@ tbody tr:hover td:has(.empty) { background: transparent; }
           <label class="f">Nombre<input type="text" id="aNombre" autocomplete="off"></label>
           <label class="f">Correo con el que entra<input type="email" id="aCorreo" inputmode="email" autocomplete="off" placeholder="nombre@correo.com"></label>
           <label class="f">Teléfono<input type="tel" id="aTel" inputmode="tel" autocomplete="off" placeholder="Opcional"></label>
-          <label class="f">Plan<select id="aPlan"></select></label>
+          <label class="f solo-nube">Tipo de usuario<select id="aRol"><option value="vendedor">Vendedor</option><option value="admin">Administrador</option></select></label>
+          <label class="f" id="aPlanWrap">Plan<select id="aPlan"></select></label>
           <div class="form-actions"><button class="btn" type="submit" id="aSubmit">Crear usuario</button></div>
         </div>
-        <div style="margin-top:10px"><span class="msg" id="aMsg"></span></div>
+        <div style="margin-top:10px"><span class="msg solo-nube" id="aRolNota"></span> <span class="msg" id="aMsg"></span></div>
       </form>
     </div>
     <div class="panel">
-      <div class="ph">Usuarios <small>Vendedores activos. Cada uno entra con su cuenta de Claude. La primera vez escribe su correo y tú le das acceso en la columna Acceso.</small></div>
+      <div class="ph">Usuarios <small id="usuariosLbl">Vendedores activos. Cada uno entra con su cuenta de Claude. La primera vez escribe su correo y tú le das acceso en la columna Acceso.</small></div>
       <div class="tbl-wrap"><table>
-        <thead><tr><th>Nombre</th><th>Correo</th><th>Plan</th><th>Acceso</th><th class="r">Ventas</th><th class="r">Ganancia</th><th></th></tr></thead>
+        <thead><tr><th>Nombre</th><th>Correo</th><th class="solo-nube">Tipo</th><th>Plan</th><th>Acceso</th><th class="r">Ventas</th><th class="r">Ganancia</th><th></th></tr></thead>
         <tbody id="tVend"></tbody>
       </table></div>
     </div>
@@ -1319,7 +1324,13 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     const todos = sortedProfiles();
     const vs = todos.filter(v => !v.baja), ant = todos.filter(v => v.baja);
     const requests = vs.filter(v => !v.manual && !planOf(v.id) && !partsOf(v.id).length);
-    const sinPlan = vs.filter(v => !planOf(v.id)).length;
+    const esAdmin = (v) => state.nube && v.rol === 'admin';
+    const sinPlan = vs.filter(v => !planOf(v.id) && !esAdmin(v)).length;
+    $('aPlanWrap').hidden = state.nube && $('aRol').value === 'admin';
+    if (state.nube) {
+      $('usuariosLbl').textContent = 'Cada persona entra con su cuenta de Google, usando el correo que aparece aquí. Un administrador ve y cambia todo; un vendedor solo ve lo suyo.';
+      $('aRolNota').textContent = $('aRol').value === 'admin' ? 'Un administrador puede ver y cambiar todo: ventas, pagos, tarifas y usuarios.' : '';
+    }
     $('eqBadge').hidden = !sinPlan; $('eqBadge').textContent = sinPlan;
     const fail = (e) => showStatus('No se pudo guardar: ' + (e && e.message || 'error'));
     $('tVend').replaceChildren(...(vs.length ? vs.map(v => {
@@ -1344,8 +1355,16 @@ tbody tr:hover td:has(.empty) { background: transparent; }
         });
         return inp;
       };
+      // tipo de usuario: solo se elige en los usuarios creados aquí; el cambio vale desde la próxima vez que esa persona abra la página
+      let tipo = el('span', { text: 'Vendedor' });
+      if (v.manual) {
+        tipo = el('select', { id: 'rol-' + v.id, 'aria-label': 'Tipo de usuario de ' + (v.nombre || 'usuario') }, [el('option', { value: 'vendedor', text: 'Vendedor' }), el('option', { value: 'admin', text: 'Administrador' })]);
+        tipo.value = v.rol === 'admin' ? 'admin' : 'vendedor';
+        tipo.addEventListener('change', () => db.doc('vendedores/' + v.id).update({ rol: tipo.value }).catch(fail));
+      }
       let cuenta;
-      if (!v.manual) cuenta = planOf(v.id) ? el('span', { class: 'pill', text: 'Ya puede entrar' }) : el('span', { class: 'pill mute', text: 'Esperando acceso' });
+      if (esAdmin(v) && !v.cuenta) cuenta = el('span', { class: 'pill', text: 'Entra con su Google' });
+      else if (!v.manual) cuenta = planOf(v.id) ? el('span', { class: 'pill', text: 'Ya puede entrar' }) : el('span', { class: 'pill mute', text: 'Esperando acceso' });
       else if (v.cuenta) cuenta = el('div', { class: 'row-actions', style: 'justify-content:flex-start;align-items:center' }, [
         el('span', { class: 'pill', text: 'Ya puede entrar' }),
         el('button', { class: 'btn ghost small', type: 'button', text: 'Quitar acceso', onclick: () => db.doc('vendedores/' + v.id).update({ cuenta: null }).catch(fail) })
@@ -1371,16 +1390,17 @@ tbody tr:hover td:has(.empty) { background: transparent; }
       const canRemove = v.id !== meId();
       return el('tr', {}, [
         el('td', {}, [v.nombre || 'Sin nombre', v.telefono ? el('span', { class: 'sub', text: v.telefono }) : null,
-          v.id === meId() ? el('span', { class: 'sub', text: 'Tú' }) : (!v.manual && !planOf(v.id) ? el('span', { class: 'pill warn', text: 'Pidió entrar' }) : (!planOf(v.id) ? el('span', { class: 'pill warn', text: 'Sin plan' }) : null)),
+          v.id === meId() ? el('span', { class: 'sub', text: 'Tú' }) : esAdmin(v) ? el('span', { class: 'pill', text: 'Administrador' }) : (!v.manual && !planOf(v.id) ? el('span', { class: 'pill warn', text: 'Pidió entrar' }) : (!planOf(v.id) ? el('span', { class: 'pill warn', text: 'Sin plan' }) : null)),
           !v.manual && !planOf(v.id) && v.id !== meId() ? el('span', { class: 'sub', text: 'Dale acceso en el usuario que tenga ese correo.' }) : null]),
         el('td', {}, correoCell(v)),
-        el('td', {}, sel),
+        el('td', { class: 'solo-nube' }, tipo),
+        el('td', {}, esAdmin(v) && !planOf(v.id) ? '—' : sel),
         el('td', {}, cuenta),
         el('td', { class: 'r', text: String(vv.filter(s => s.reparto[0].vendedorId === v.id).length) }),
         el('td', { class: 'r', text: money(sum(vv, gan)) }),
         el('td', { class: 'acts' }, canRemove ? el('div', { class: 'row-actions' }, armedDelete('Quitar', () => db.doc('vendedores/' + v.id).update({ baja: Date.now() }))) : null)
       ]);
-    }) : [emptyRow(7, 'Aún no hay usuarios', 'Crea arriba a cada vendedor con su nombre, correo y plan.')]));
+    }) : [emptyRow(8, 'Aún no hay usuarios', 'Crea arriba a cada vendedor con su nombre, correo y plan.')]));
     $('antPanel').hidden = !ant.length;
     $('tAnt').replaceChildren(...ant.map(v => {
       const limpio = !partsOf(v.id).length && !pagadoA(v.id);
@@ -1639,12 +1659,14 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     if (!nombre) return formMsg('aMsg', 'Escribe el nombre del vendedor.', true);
     if (!okCorreo(correo)) return formMsg('aMsg', 'Escribe el correo con el que va a entrar.', true);
     if (state.profiles.some(p => p.manual && !p.baja && normCorreo(p.correo) === correo)) return formMsg('aMsg', 'Ya hay un usuario con ese correo.', true);
-    if (!PLANES[plan]) return formMsg('aMsg', 'Elige su plan.', true);
+    const admin = state.nube && $('aRol').value === 'admin';
+    if (!admin && !PLANES[plan]) return formMsg('aMsg', 'Elige su plan.', true);
     $('aSubmit').disabled = true;
     try {
-      const ref = await db.collection('vendedores').add({ nombre, correo, telefono, manual: true, creado: Date.now() });
-      await db.doc('planes/' + ref.id).set({ plan, actualizado: Date.now() });
-      formMsg('aMsg', `Usuario creado: ${nombre}. Compártele la página a ${correo} para que pueda entrar.`);
+      const ref = await db.collection('vendedores').add({ nombre, correo, telefono, manual: true, creado: Date.now(), ...(state.nube ? { rol: admin ? 'admin' : 'vendedor' } : {}) });
+      if (!admin) await db.doc('planes/' + ref.id).set({ plan, actualizado: Date.now() });
+      formMsg('aMsg', `${admin ? 'Administrador' : 'Usuario'} creado: ${nombre}. Compártele la página a ${correo} para que pueda entrar.`);
+      if (state.nube) { $('aRol').value = 'vendedor'; renderEquipo(); }
       $('aNombre').value = ''; $('aTel').value = ''; $('aCorreo').value = ''; $('aNombre').focus();
     } catch (err) { formMsg('aMsg', 'No se pudo guardar: ' + (err && err.message || 'error'), true); }
     $('aSubmit').disabled = false;
@@ -1823,7 +1845,8 @@ tbody tr:hover td:has(.empty) { background: transparent; }
       me = await r.json();
       if (!r.ok || !me.nube) { if (r.status >= 500) { block('No se pudo conectar con la base de datos. Vuelve a abrir el enlace en un momento.'); return 'espera'; } return null; }
     } catch (e) { return null; }
-    state.nube = true;
+    state.nube = true; document.body.classList.add('nube');
+    $('aRol').addEventListener('change', renderEquipo);
     const salir = $('gOut');
     salir.addEventListener('click', async () => { try { if (window.google) google.accounts.id.disableAutoSelect(); await nubePost('/api/logout'); } catch (e) { /* se recarga igual */ } location.reload(); });
     if (!me.user) {
