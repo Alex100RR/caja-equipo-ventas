@@ -5,7 +5,7 @@ App de contabilidad para un equipo de ventas: ventas, reparto entre vendedores, 
 ## Archivos
 
 - `index.html` — la app completa (una sola página, sin dependencias que instalar).
-- `demo-data.js` — copia de los datos de prueba (un año de ventas), sin correos ni teléfonos del equipo.
+- `demo-data.js` — copia de los datos de prueba (un año de ventas), completa: incluye correos y teléfonos del equipo. Mantén este repositorio privado.
 
 ## Cómo abrirla
 
