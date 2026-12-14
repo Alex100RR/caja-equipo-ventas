@@ -120,6 +120,9 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
 .panel > h2, .panel > .ph { font-family: var(--display); font-size: 1.25rem; font-weight: 700; letter-spacing: .005em; margin: 0; padding: 14px 20px 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .panel .ph small { font-family: var(--body); font-weight: 500; color: var(--muted); font-size: 0.88rem; letter-spacing: 0; }
+.ventas-search { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 0 20px 14px; }
+.ventas-search input { flex: 1 1 260px; max-width: 420px; }
+.ventas-search small { color: var(--muted); font-size: 0.88rem; }
 .panel .body { padding: 8px 20px 20px; }
 .mini { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .mini > div { padding: 12px 20px; display: grid; gap: 2px; min-width: 0; }
@@ -466,6 +469,10 @@ tbody tr:hover td:has(.empty) { background: transparent; }
 
     <div class="panel">
       <div class="ph">Ventas registradas <small id="ventasLbl"></small></div>
+      <div class="ventas-search">
+        <input type="search" id="ventasQ" placeholder="Buscar por cliente, teléfono o número de deal" aria-label="Buscar en las ventas" autocomplete="off" spellcheck="false">
+        <small id="ventasQInfo" aria-live="polite"></small>
+      </div>
       <div class="tbl-wrap"><table>
         <thead><tr><th>Fecha</th><th>Cliente</th><th>Vendedores y reparto</th><th class="r">Préstamo</th><th class="r">Ganancia bruta</th><th class="r" id="thGan">Repartido</th><th></th></tr></thead>
         <tbody id="tVentas"></tbody>
@@ -1044,7 +1051,11 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     const pendAll = allSales().filter(waiting).length;
     $('venBadge').hidden = !(state.isAdmin && pendAll); $('venBadge').textContent = pendAll;
     const sc = scopeVend();
-    const list = allSales().filter(involves).sort((a, b) => (state.isAdmin ? waiting(b) - waiting(a) : 0) || b.fecha.localeCompare(a.fecha) || (b.creado || 0) - (a.creado || 0)).slice(0, 300);
+    // el buscador filtra antes del tope de 300, para encontrar también ventas antiguas
+    const q = $('ventasQ').value.trim();
+    const found = allSales().filter(involves).filter(saleMatcher(q));
+    const list = found.sort((a, b) => (state.isAdmin ? waiting(b) - waiting(a) : 0) || b.fecha.localeCompare(a.fecha) || (b.creado || 0) - (a.creado || 0)).slice(0, 300);
+    $('ventasQInfo').textContent = q ? `${found.length} ${found.length === 1 ? 'venta encontrada' : 'ventas encontradas'}` : '';
     $('ventasLbl').textContent = sc ? vendName(sc) : 'Todo el equipo';
     $('thGan').textContent = sc ? (state.isAdmin ? 'Su parte' : 'Tu parte') : 'Repartido';
     const lv = limited('ventas', list, 20, 7);
@@ -1076,8 +1087,25 @@ tbody tr:hover td:has(.empty) { background: transparent; }
           }) : null
         ]))
       ]);
-    }), lv.more].filter(Boolean) : [emptyRow(7, 'Aún no hay ventas reportadas', 'Escanea el documento o llena el formulario de arriba para reportar la primera.')]));
+    }), lv.more].filter(Boolean) : [q ? emptyRow(7, 'Ninguna venta coincide', 'Revisa el nombre del cliente, el teléfono o el número de deal.') : emptyRow(7, 'Aún no hay ventas reportadas', 'Escanea el documento o llena el formulario de arriba para reportar la primera.')]));
   }
+
+  // buscador de ventas: cada palabra debe aparecer en el cliente, el deal, la nota o el teléfono (este, comparando solo los dígitos)
+  const fold = (t) => String(t == null ? '' : t).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  function saleMatcher(q) {
+    const words = fold(q).split(/\s+/).filter(Boolean);
+    if (!words.length) return () => true;
+    return (s) => {
+      const text = fold([s.cliente, s.deal, s.nota, s.telefono].filter(Boolean).join(' '));
+      const digits = [s.telefono, s.deal].map(v => String(v || '').replace(/\D/g, ''));
+      return words.every(w => {
+        if (text.includes(w)) return true;
+        const d = w.replace(/\D/g, '');
+        return d.length >= 3 && d.length === w.replace(/[\s().+-]/g, '').length && digits.some(x => x.includes(d));
+      });
+    };
+  }
+  $('ventasQ').addEventListener('input', () => { delete lim.ventas; renderVentas(); labelTables(); });
 
   // al aprobar, cada parte queda topada por el plan del vendedor
   const capFor = (vid) => { const t = tarifaOf(vid); return t == null ? 0 : t; };
