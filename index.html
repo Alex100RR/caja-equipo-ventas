@@ -452,7 +452,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
           <label class="f">Nombre del cliente<input type="text" id="sCliente" autocomplete="off"></label>
           <label class="f">Teléfono del cliente (opcional)<input type="tel" id="sTel" inputmode="tel" autocomplete="off"></label>
           <label class="f">Número de deal (opcional)<input type="text" id="sDeal" autocomplete="off"></label>
-          <label class="f">Ganancia bruta de la venta ($, máximo 2,000)<input type="number" id="sBruta" min="0" max="2000" step="0.01" inputmode="decimal" placeholder="0.00"></label>
+          <label class="f">Ganancia bruta de la venta ($, máximo 5,000)<input type="number" id="sBruta" min="0" max="5000" step="0.01" inputmode="decimal" placeholder="0.00"></label>
           <label class="f">Préstamo<select id="sPTipo"><option value="">Sin préstamo</option><option value="dealer">Préstamo del dealer</option><option value="interno">Préstamo interno</option></select></label>
           <label class="f" id="sPMontoWrap" hidden>Monto del préstamo ($)<input type="number" id="sPMonto" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></label>
           <label class="f wide">Nota (opcional)<input type="text" id="sNota" autocomplete="off"></label>
@@ -1569,7 +1569,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     const pTipo = $('sPTipo').value, pMonto = pTipo ? Math.max(0, Number($('sPMonto').value) || 0) : 0;
     if (pTipo && !pMonto) return fieldErr('sPMonto', 'Escribe el monto del préstamo o elige «Sin préstamo».');
     if (!(bruta > 0)) return fieldErr('sBruta', 'Declara la ganancia bruta de la venta.');
-    if (bruta > 2000) return fieldErr('sBruta', 'La ganancia bruta de una venta no puede pasar de $2,000.');
+    if (bruta > 5000) return fieldErr('sBruta', 'La ganancia bruta de una venta no puede pasar de $5,000.');
     if (!draft.length) return formMsg('sMsg', 'Añade al menos un vendedor a la venta.', true);
     if (!state.isAdmin && !draft.some(d => d.vid === meId())) return formMsg('sMsg', 'Debes participar en la venta que reportas.', true);
     for (const d of draft) {
