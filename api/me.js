@@ -1,9 +1,9 @@
 // Quién está conectado. La página lo consulta al abrir.
-import { getUser, contexto, autoVincular, send, fail } from './_lib.js';
+import { getUser, contexto, autoVincular, googleClientId, send, fail } from './_lib.js';
 
 export default async function handler(req, res) {
   try {
-    const base = { nube: true, googleClientId: process.env.GOOGLE_CLIENT_ID || '' };
+    const base = { nube: true, googleClientId: googleClientId() };
     const user = await getUser(req);
     if (!user) return send(res, 200, { ...base, user: null });
     const ctx = await autoVincular(user, await contexto(user));

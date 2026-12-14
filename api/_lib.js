@@ -2,12 +2,17 @@
 import { neon } from '@neondatabase/serverless';
 import { SignJWT, jwtVerify, createRemoteJWKSet } from 'jose';
 
-export const sql = neon(process.env.DATABASE_URL);
+// Los valores de entorno se limpian de espacios y marcas invisibles (BOM) que a veces se cuelan al guardarlos.
+const env = (k) => String(process.env[k] || '').replace(/^[\s\uFEFF]+|[\s\uFEFF]+$/g, '');
+
+export const sql = neon(env('DATABASE_URL'));
 
 const COOKIE = 'caja_s';
 const DAYS = 30;
-const secret = () => new TextEncoder().encode(process.env.SESSION_SECRET || '');
-const admins = () => String(process.env.ADMIN_EMAILS || '').toLowerCase().split(/[\s,;]+/).filter(Boolean);
+const secret = () => new TextEncoder().encode(env('SESSION_SECRET'));
+const admins = () => env('ADMIN_EMAILS').toLowerCase().split(/[\s,;]+/).filter(Boolean);
+export const googleClientId = () => env('GOOGLE_CLIENT_ID');
+export const configurado = () => !!(env('GOOGLE_CLIENT_ID') && env('SESSION_SECRET'));
 export const normCorreo = (t) => String(t || '').trim().toLowerCase();
 
 export const send = (res, status, body) => { res.statusCode = status; res.setHeader('content-type', 'application/json; charset=utf-8'); res.setHeader('cache-control', 'no-store'); res.end(JSON.stringify(body)); };
@@ -20,7 +25,7 @@ export const okPost = (req) => req.method === 'POST' && req.headers['x-caja'] ==
 const googleKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'));
 export async function verifyGoogle(credential) {
   const { payload } = await jwtVerify(String(credential || ''), googleKeys, {
-    issuer: ['https://accounts.google.com', 'accounts.google.com'], audience: process.env.GOOGLE_CLIENT_ID
+    issuer: ['https://accounts.google.com', 'accounts.google.com'], audience: env('GOOGLE_CLIENT_ID')
   });
   if (!payload.sub || !payload.email || payload.email_verified !== true) throw new Error('correo sin verificar');
   return { uid: 'g' + payload.sub, email: normCorreo(payload.email), name: String(payload.name || ''), picture: String(payload.picture || '') };
@@ -35,7 +40,7 @@ export async function startSession(res, u) {
 export const endSession = (res) => res.setHeader('set-cookie', cookieLine('', 0));
 
 export async function getUser(req) {
-  if (!process.env.SESSION_SECRET) return null;
+  if (!env('SESSION_SECRET')) return null;
   const m = String(req.headers.cookie || '').match(new RegExp('(?:^|;\\s*)' + COOKIE + '=([^;]+)'));
   if (!m) return null;
   try {
