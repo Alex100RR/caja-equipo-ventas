@@ -141,6 +141,9 @@ s.cobrado { color: var(--muted); font-weight: 600; text-decoration-thickness: 2p
 .sub.neg { color: var(--bad) !important; }
 .fig .s .neg { display: block; font-weight: 600; }
 .llamar { margin-top: 5px; }
+.vlink { font: inherit; font-weight: 600; color: var(--accent); background: none; border: 0; padding: 0; text-align: left; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+tr.abre, .rank li.abre { cursor: pointer; }
+.rank li.abre:hover { background: var(--surface-2); }
 a.tel { color: var(--accent); font-weight: 600; white-space: nowrap; }
 
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
@@ -203,10 +206,7 @@ td { padding: 13px 12px; border-top: 1px solid var(--line); vertical-align: midd
   /* con la columna Tipo (página publicada) la tabla de usuarios no cabía: se juntan sus columnas */
   body.nube table:has(> #tVend) :is(th, td):not(:first-child) { padding-left: 8px; }
   body.nube table:has(> #tVend) :is(th, td):not(:last-child) { padding-right: 8px; }
-  .vlink { font: inherit; font-weight: 600; color: var(--accent); background: none; border: 0; padding: 0; text-align: left; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-tr.abre, .rank li.abre { cursor: pointer; }
-.rank li.abre:hover { background: var(--surface-2); }
-tr.me td { background: var(--accent-soft); }
+  tr.me td { background: var(--accent-soft); }
   tbody tr.me:hover td { background: var(--accent-soft); }
 }
 tr.more-row td { text-align: center; }
