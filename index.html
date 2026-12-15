@@ -913,7 +913,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
       $('vGan').textContent = money(bruta - vend);
       $('sGan').textContent = `Broker Fee ${money(bruta)} − vendedores ${money(vend)} · ${okP.length} ${okP.length === 1 ? 'venta' : 'ventas'}${prest ? ` · quitando préstamos internos (${money(prest)}): ${money(bruta - vend - prest)}` : ''}`;
     }
-    $('figPrest').hidden = !state.isAdmin; $('figPrest').parentNode.classList.toggle('three', !state.isAdmin);
+    $('figPrest').hidden = false;
     if (state.isAdmin) {
       // préstamos internos de las ventas del periodo (no cuentan las rechazadas ni las canceladas)
       const conP = allSales().filter(s => involves(s) && inRange(s, range) && Number(s.prestamoInterno) > 0 && estadoDe(s) !== 'rechazada' && !cancelada(s));
@@ -921,6 +921,12 @@ tbody tr:hover td:has(.empty) { background: transparent; }
       $('kPrest').textContent = state.period === 'hoy' ? 'Dinero prestado hoy' : `Dinero prestado ${pw}`;
       $('vPrest').textContent = money(tot);
       $('sPrest').textContent = conP.length ? `${conP.length} ${conP.length === 1 ? 'préstamo interno' : 'préstamos internos'} · por pagar ${money(debe)}` : 'Sin préstamos internos';
+    } else {
+      // el vendedor ve lo que se prestó para hacer sus negocios y aún no se ha pagado. Es una deuda: no depende del periodo elegido
+      const deben = allSales().filter(s => involves(s) && debePrestamo(s) && estadoDe(s) !== 'rechazada' && !cancelada(s)).sort((a, b) => b.fecha.localeCompare(a.fecha));
+      $('kPrest').textContent = 'Préstamo interno por pagar';
+      $('vPrest').textContent = money(sum(deben, s => Number(s.prestamoInterno)));
+      $('sPrest').textContent = deben.length ? deben.slice(0, 3).map(s => `${s.cliente || 'Sin nombre'} ${money(s.prestamoInterno)}`).join(' · ') + (deben.length > 3 ? ` · y ${deben.length - 3} más` : '') : 'No debes préstamos internos';
     }
     const porAprobar = mine.filter(waiting);
     const esperaChq = mine.filter(s => okSale(s) && s.metodo === 'cheque' && chqEst(s) === 'pendiente');
