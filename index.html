@@ -1166,7 +1166,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
   function repartoResumen() {
     const b = brutaVal(), t = draftSum(), r = $('rResumen'), err = repartoErr();
     r.className = err ? 'err' : '';
-    r.textContent = !draft.length ? 'Añade al menos un vendedor' : err || (b > 0 ? `Repartido ${money(t)} de ${money(b)} · ${state.isAdmin ? 'ganancia bruta de la compañía' : 'queda'} ${money(b - t)}` : `Repartido ${money(t)} · falta el Broker Fee`);
+    r.textContent = !draft.length ? 'Añade al menos un vendedor' : err || (b > 0 ? `Repartido ${money(t)}${state.isAdmin ? ` de ${money(b)} · ganancia bruta de la compañía ${money(b - t)}` : ''}` : `Repartido ${money(t)} · falta el Broker Fee`);
     $('rRows').querySelectorAll('input').forEach(x => x.classList.toggle('invalid', !!err));
   }
   function renderReparto() {
