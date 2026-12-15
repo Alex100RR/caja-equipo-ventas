@@ -394,6 +394,241 @@ tbody tr:hover td:has(.empty) { background: transparent; }
 .onboard { display: grid; gap: 14px; max-width: 520px; }
 .onboard p { margin: 0; color: var(--muted); }
 </style>
+<style>
+/* DISEÑO «A LA MANO» (15 dic 2026): va encima de los estilos de arriba y vale igual en el celular y en la computadora.
+   Primero el dinero y la tarea del día; cada negocio es un renglón de estado de cuenta: quién y cuánto arriba, el resto debajo. Al final, cómo se reparte con ancho. */
+:root {
+  --bg: #ffffff; --surface-2: #eff1f5; --hero-bg: #ffffff; --hero-fg: #111111; --shadow: none; --glass: #ffffff; --r: 0; --link: #2438a6;
+  --t1: .82rem; --t2: .9rem; --t3: 1rem; --t4: 1.3rem; --ctl: 50px; --ctl-s: 38px; --top-h: 112px; --mono: var(--body);
+  --carta: #18245f; --carta-fg: #fff; --carta-raya: rgba(255, 255, 255, .09); --carta-sub: #c9d2f5;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #0c1220; --surface: #0c1220; --surface-2: #19233a; --hero-bg: #0c1220; --hero-fg: #e8ecf6; --shadow: none; --glass: #0c1220; --link: #9fb0ff; --carta: #22306f } }
+:root[data-theme="dark"] { --bg: #0c1220; --surface: #0c1220; --surface-2: #19233a; --hero-bg: #0c1220; --hero-fg: #e8ecf6; --shadow: none; --glass: #0c1220; --link: #9fb0ff; --carta: #22306f }
+/* una sola columna */
+.wrap { max-width: 760px; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
+main { gap: 20px; } .view { gap: 36px; }
+.cols, .cols.even { gap: 36px; } .cols { grid-template-columns: minmax(0, 1fr); }
+.banner { border-radius: 8px; }
+
+/* cabecera y pestañas */
+header.top { -webkit-backdrop-filter: none; backdrop-filter: none; }
+nav.tabs { order: 3; width: 100%; margin: 0; padding: 0; gap: 22px; background: none; border: 0; border-radius: 0; }
+nav.tabs button { padding: 8px 0; border-radius: 0; font-weight: 500; border-bottom: 3px solid transparent; }
+nav.tabs button[aria-selected="true"] { background: none; color: var(--ink); font-weight: 700; border-bottom-color: var(--ink); }
+.whobox { margin-left: auto; }
+header.top .wrap { padding-block: 12px 0; }
+
+/* periodo: botones sueltos en una línea */
+.seg { background: none; border: 0; padding: 0; gap: 6px; border-radius: 0; }
+.seg button { border-radius: 99px; background: var(--surface-2); color: var(--ink); font-weight: 500; font-size: var(--t2); }
+.toolbar .grow { display: none; } .toolbar { gap: 14px; } .toolbar label.f { flex: 1 1 100%; } .rango { order: 1; width: 100%; }
+
+/* Resumen: una cifra manda; las otras son renglones */
+.figures { display: flex; flex-direction: column; gap: 0; }
+.fig, .fig.hl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: start; padding: 16px 0; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+.fig > * { grid-column: 1; }
+.fig .k { font-size: var(--t3); text-transform: none; letter-spacing: 0; color: var(--ink); }
+.fig .v { grid-column: 2; grid-row: 1 / span 2; font-size: 1.6rem; letter-spacing: -.01em; text-align: right; overflow-wrap: normal; }
+.fig.hl .s { border: 0; margin: 0; padding: 0; color: var(--muted); }
+.fig .btn { grid-column: 1; margin-top: 4px; padding: 0; background: none; border: 0; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+.fig .btn:hover { background: none; text-decoration-thickness: 2px; }
+/* la que manda: para el vendedor, lo que puede cobrar; para el administrador, lo que ganó la compañía */
+body:has(#tabEquipo[hidden]) #figDisp, body:has(#tabEquipo:not([hidden])) .fig.hl { order: -2; display: flex; flex-direction: column; gap: 6px; padding: 4px 0 24px; border-top: 0; }
+body:has(#tabEquipo[hidden]) #figDisp .v, body:has(#tabEquipo:not([hidden])) .fig.hl .v { font-size: clamp(3.6rem, 12vw, 5rem); line-height: 1; letter-spacing: -.035em; text-align: left; }
+#aReportar { order: -1; min-height: 56px; margin-bottom: 24px; font-size: 1.1rem; }
+body:has(#tabEquipo:not([hidden])) #aReportar { display: none; }
+
+/* secciones sin caja: un título y sus renglones */
+.panel { background: none; border: 0; box-shadow: none; overflow: visible; }
+.panel > h2, .panel > .ph { padding: 0 0 12px; border-bottom: 2px solid var(--ink); }
+.panel .body { padding: 18px 0 0; }
+.panel .body.chart { padding-top: 18px; }
+.banner.bad { margin: 14px 0 0; }
+.ventas-search { padding: 14px 0 4px; } .ventas-search input { max-width: none; }
+.fb-bar { padding: 14px 0; } .mini { border-top: 0; } .mini > div { padding: 12px 0; } .mini > div + div { padding-left: 16px; border-left: 1px solid var(--line); }
+.mini .k { text-transform: none; letter-spacing: 0; }
+.rank { padding: 6px 0 0; gap: 0; } .rank li { border-radius: 0; padding: 10px 0; } .rank li.me { background: none; }
+.rank li.me .nm, .rank li.me .val { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.rank .bar { height: 3px; }
+
+/* formularios: etiqueta normal, campo grande */
+label.f, .f-tit { font-size: var(--t2); text-transform: none; letter-spacing: 0; color: var(--ink); font-weight: 600; }
+input, select, textarea { background: var(--surface); border-radius: 10px; }
+.btn { border-radius: 10px; } .btn.small { border-radius: 8px; }
+.form-grid { gap: 18px 14px; }
+.reparto { border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 18px 0 0; }
+.plan-card { border: 0; border-radius: 0; background: none; padding: 0; }
+.scan { border-radius: 10px; }
+
+/* renglones de movimiento, en todas las pantallas: título a la izquierda, dinero a la derecha, lo demás debajo */
+.tbl-wrap { overflow: visible; }
+table, tbody, tfoot { display: block; width: 100%; }
+thead { display: none; }
+tr { --m: 132px; display: flex; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 3px 14px; padding: 15px 0; border-top: 1px solid var(--line); }
+tbody tr:first-child { border-top: 0; }
+td, tfoot td, td:first-child, td:last-child { display: block; flex: 0 1 auto; width: auto; min-width: 0; padding: 0; border: 0; background: none; text-align: left; white-space: normal; font-size: var(--t2); font-weight: 500; color: var(--ink); }
+td.num, td.r { white-space: normal; font-weight: 500; }
+td::before, td[data-label]::before { content: attr(data-label) " "; font: inherit; color: var(--muted); text-transform: none; letter-spacing: 0; }
+td.dash, td:empty { display: none; }
+td strong { font-weight: inherit; }
+td .sub { display: inline; font-size: inherit; margin-left: 8px; }
+tbody tr:hover td, tbody tr:hover td.acts, tr.me td, tbody tr.me:hover td { background: none; }
+tr.me, tbody tr.abre:hover { background: var(--surface-2); box-shadow: 0 0 0 8px var(--surface-2); }
+td[colspan] { flex: 1 1 100%; text-align: center; } td[colspan]::before { content: none; }
+td.card-title { order: -3; flex: 1 1 calc(100% - var(--m) - 14px); font-size: 1.08rem; line-height: 1.3; font-weight: 700; color: var(--ink); padding: 0; font-family: inherit; }
+td.card-title::before { content: none; }
+td.card-title .sub { display: block; margin: 0; font-size: var(--t2); font-weight: 500; }
+/* el dinero del renglón, con su nombre debajo */
+:is(#tDisp, #tPrest) td:nth-child(8), #tPend td:nth-child(7), #tPorVend td:nth-child(3), #tPorVendFoot td:nth-child(3), #tVendV td:nth-child(5), #tVentas td:nth-child(6), :is(#tListos, #tEspera, #tHist) td:nth-child(5), #tSaldos td:nth-child(3), #tPagos td:nth-child(4), :is(#tFb, #tFbFoot) td:nth-child(2) {
+  order: -2; flex: 0 0 var(--m); text-align: right; font-size: 1.15rem; line-height: 1.3; font-weight: 700; color: var(--ink); }
+:is(#tDisp, #tPrest) td:nth-child(8)::before, #tPend td:nth-child(7)::before, #tPorVend td:nth-child(3)::before, #tPorVendFoot td:nth-child(3)::before, #tVendV td:nth-child(5)::before, #tVentas td:nth-child(6)::before, :is(#tListos, #tEspera, #tHist) td:nth-child(5)::before, #tSaldos td:nth-child(3)::before, #tPagos td:nth-child(4)::before, :is(#tFb, #tFbFoot) td:nth-child(2)::before { content: none; }
+:is(#tDisp, #tPrest) td:nth-child(8)::after, #tPend td:nth-child(7)::after, #tPorVend td:nth-child(3)::after, #tPorVendFoot td:nth-child(3)::after, #tVendV td:nth-child(5)::after, #tSaldos td:nth-child(3)::after { content: attr(data-label); display: block; font-size: var(--t1); line-height: 1.25; font-weight: 500; color: var(--muted); }
+#tVendV td:nth-child(5) .sub { display: block; margin: 0; font-weight: 500; font-size: var(--t1); color: var(--muted); }
+#tVentas tr { --m: 140px; } @media (min-width: 821px) { tr, #tVentas tr { --m: 210px; } } #tVentas td:nth-child(6) .sub { display: block; margin: 2px 0 0; }
+#tVentas td:nth-child(3) > span { display: inline !important; white-space: normal !important; } #tVentas td:nth-child(3) > span + span::before { content: ", "; }
+#tVentas td:nth-child(4) { flex: 0 1 auto; } #tVentas td:nth-child(4) > div { display: inline; } #tVentas td:nth-child(4) .btn { margin: 0 0 0 8px !important; }
+tfoot tr { border-top: 2px solid var(--ink); } tfoot td:first-child { order: -3; flex: 1 1 calc(100% - var(--m) - 14px); font-size: 1.08rem; font-weight: 700; color: var(--ink); } tfoot td:first-child::before { content: none; }
+/* llamar: en su propia línea, siempre igual de fácil de tocar */
+#tPrest td:nth-child(2) { order: -1; flex: 1 1 100%; display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 14px; padding: 6px 0; } #tPrest td:nth-child(2)::before { content: none; } .llamar { margin: 0; }
+a.tel { color: var(--link); }
+td.acts, td.acts:last-child { position: static; flex: 1 1 100%; width: auto; padding-top: 8px; } td.acts::before { content: none; }
+.acts .row-actions, #tVentas .acts .row-actions { width: auto; max-width: none; margin: 0; justify-content: flex-start; }
+#tSaldos td:nth-child(2) { order: 1; flex: 1 1 100%; text-align: left; } #tSaldos td:nth-child(2) .row-actions { justify-content: flex-start; width: auto; margin: 10px 0 0 !important; }
+/* usuarios: cada dato que se edita, con su etiqueta encima */
+#tVend td:nth-child(n+2):nth-child(-n+5) { flex: 1 1 220px; } #tVend td:nth-child(n+2):nth-child(-n+5)::before { display: block; margin-bottom: 4px; }
+#tVend select, #tVend td input[type="email"], td select { min-width: 0; width: 100%; } #tVend td.card-title { flex-basis: 100%; }
+.vlink { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* el estado es texto de color con su fondo, sin marco ni mayúsculas */
+.pill { border: 0; border-radius: 4px; padding: 2px 7px; font-size: var(--t1); font-weight: 600; text-transform: none; letter-spacing: 0; line-height: 1.35; white-space: normal; }
+.pill.mute { background: var(--surface-2); }
+.chart .bar { opacity: .45; } .chart text { font-size: 10px; }
+
+/* entrada: la página entera, sin tarjeta */
+.login { place-items: center; } .login-card { border: 0; box-shadow: none; max-width: 400px; overflow: visible; }
+.login-top { background: none; padding: 0 0 26px; } .login-card h1 { font-size: 2rem; }
+.login-card .login-top p { opacity: 1; color: var(--muted); font-size: 1.1rem; } .login-card form { padding: 22px 0 0; border-top: 2px solid var(--ink); } .login-card > .lwho { margin: 0 0 16px; }
+
+@media (max-width: 820px) {
+  :root { --ctl: 52px; --ctl-s: 44px; --top-h: 61px; }
+  header.top .wrap { padding-block: 8px; }
+  .view, .cols, .cols.even { gap: 32px; }
+  nav.tabs { width: auto; gap: 0; padding: 0 max(4px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(4px, env(safe-area-inset-left, 0px)); background: var(--surface); border-top: 1px solid var(--line); box-shadow: none; }
+  nav.tabs button { min-height: 58px; padding: 6px 1px; font-size: var(--t1); border-bottom: 0; border-top: 3px solid transparent; border-radius: 0; }
+  nav.tabs button[aria-selected="true"] { background: none; color: var(--ink); border-top-color: var(--ink); }
+  nav.tabs .badge { top: 1px; right: 4px; }
+  /* el periodo se desliza de lado */
+  .seg { display: flex; flex-wrap: nowrap; width: auto; margin: 0 -20px; padding: 0 20px; overflow-x: auto; scrollbar-width: none; flex: 1 1 100%; max-width: none; }
+  .seg button { flex: 0 0 auto; padding: 4px 15px; }
+  .panel > h2, .panel > .ph { padding: 0 0 12px; } .panel .body { padding: 16px 0 0; } .ventas-search { padding: 14px 0 4px; } .banner.bad { margin: 14px 0 0; } .fb-bar { padding: 14px 0; }
+  .mini > div + div { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); }
+  td > * { justify-self: auto; }
+  td:is([data-label]):has(> a.tel) { align-self: center; }
+  .chart text { font-size: 14px; }
+  .row-actions .btn.danger, .row-actions .btn.ghost { flex: 0 1 auto; }
+  #tVentas td:nth-child(4) .btn { margin: 0 0 0 8px !important; }
+}
+/* la columna nunca crece con su contenido */
+main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); } main > *, .view > *, .cols > * { min-width: 0; }
+.fig .btn { justify-self: start; align-self: flex-start; }
+@media (max-width: 820px) {
+  .seg { width: calc(100% + 40px); min-width: 0; flex: none; }
+  /* el teléfono cierra el renglón: 44 px para el dedo sin empujar lo demás */
+  td:has(> a.tel) { order: 2; flex: 1 1 100%; } #tPrest td:nth-child(2) { order: -1; }
+}
+#tSaldos .row-actions .sub { margin: 0; }
+@media (max-width: 820px) { #tSaldos tr { --m: 165px; } #tDisp td { overflow-wrap: anywhere; } #tDisp td * { white-space: normal; } }
+
+/* pestañas, periodo y cifras con el azul de la app */
+  nav.tabs button[aria-selected="true"] { color: var(--accent); border-color: var(--accent); }
+  /* periodo: una sola barra con todas las opciones a la vista; nombres cortos para que quepan sin deslizar */
+  .seg { display: flex; flex: 1 1 100%; width: 100%; margin: 0; padding: 3px; gap: 2px; overflow: visible; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; }
+  .seg button { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 0 3px; font-size: 0; background: none; color: var(--muted); border-radius: 9px; }
+  .seg button::after { font-size: .92rem; font-weight: 600; }
+  .seg [data-p="todo"]::after { content: "Todo"; content: "Todo" / ""; } .seg [data-p="hoy"]::after { content: "Hoy"; content: "Hoy" / ""; } .seg [data-p="semana"]::after { content: "Semana"; content: "Semana" / ""; }
+  .seg [data-p="mes"]::after { content: "Mes"; content: "Mes" / ""; } .seg [data-p="anio"]::after { content: "Año"; content: "Año" / ""; } .seg [data-p="rango"]::after { content: "Fechas"; content: "Fechas" / ""; }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: var(--surface); }
+  .fig .btn, .vlink { color: var(--accent); }
+  .fig .k { font-family: var(--body); } .fig .v { font-size: 1.8rem; letter-spacing: 0; }
+  body:has(#tabEquipo[hidden]) #figDisp .v, body:has(#tabEquipo:not([hidden])) .fig.hl .v { letter-spacing: -.01em; }
+
+/* ---------- Resumen: cada cifra con su propia forma ---------- */
+  .figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .figures > * { grid-column: 1 / -1; min-width: 0; }
+  #aReportar { margin-bottom: 4px; }
+  body:has(#tabEquipo[hidden]) #figDisp, body:has(#tabEquipo:not([hidden])) .fig.hl { padding-bottom: 12px; }
+  .fig .x { align-self: stretch; justify-self: stretch; }
+  .fig .x:empty { display: none; }
+  .x-partes .nota { font-weight: 600; color: var(--warn); }
+
+  /* la ganancia del vendedor: la tarjeta azul del diseño actual, con su puesto en el equipo */
+  body:has(#tabEquipo[hidden]) .fig.hl { display: flex; flex-direction: column; gap: 4px; padding: 18px; border: 0; border-radius: 16px; background-color: var(--carta); background-image: repeating-radial-gradient(circle at 100% 0, transparent 0 9px, var(--carta-raya) 9px 10px); }
+  body:has(#tabEquipo[hidden]) .fig.hl :is(.k, .v) { color: var(--carta-fg); }
+  body:has(#tabEquipo[hidden]) .fig.hl .v { font-size: 2.9rem; line-height: 1; text-align: left; }
+  body:has(#tabEquipo[hidden]) .fig.hl .s { color: var(--carta-sub); }
+  .x-puestos { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin-top: 10px; }
+  .x-puestos > span { padding: 9px 12px; border-radius: 10px; background: rgba(255, 255, 255, .13); color: var(--carta-fg); font-size: .85rem; line-height: 1.25; }
+  .x-puestos b { display: block; font-family: var(--display); font-size: 1.5rem; line-height: 1.1; }
+  .x-puestos .uno { background: #ffd166; color: #18245f; }
+
+  /* préstamo y pendiente: dos fichas de color, lado a lado */
+  #figPrest, #figPend { grid-column: span 1; display: flex; flex-direction: column; gap: 4px; padding: 16px 14px 12px; border: 0; border-radius: 16px; }
+  #figPrest { background: var(--accent-soft); } #figPend { background: var(--warn-soft); }
+  #figPrest.vencido { background: var(--bad-soft); } :is(#figPrest, #figPend).limpio { background: var(--ok-soft); }
+  :is(#figPrest, #figPend) .k { font-size: .92rem; line-height: 1.25; min-height: 2.5em; }
+  :is(#figPrest, #figPend) .v { font-size: 2.2rem; line-height: 1; text-align: left; }
+  #figPrest .v { color: var(--accent); } #figPrest.vencido .v { color: var(--bad); } :is(#figPrest, #figPend).limpio .v { color: var(--ok); }
+  :is(#figPrest, #figPend) .s { color: var(--ink); overflow-wrap: anywhere; }
+  #figPend.con-partes .s { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .x-plazo, .x-partes { display: grid; gap: 5px; margin: 8px 0 4px; font-size: .88rem; }
+  .x .barra { display: flex; gap: 3px; height: 8px; border-radius: 4px; overflow: hidden; margin-bottom: 3px; }
+  .x-plazo .barra { background: color-mix(in srgb, var(--accent) 22%, transparent); } .x-plazo .barra i { background: var(--accent); border-radius: 4px; }
+  .vencido .x-plazo .barra i { background: var(--bad); } .x-plazo .nota { font-weight: 600; color: var(--accent); } .vencido .x-plazo .nota { color: var(--bad); }
+  .x .dos i { min-width: 8px; background: var(--warn); } .x .dos i.b { background: color-mix(in srgb, var(--warn) 45%, transparent); }
+  .x .fila { display: flex; align-items: baseline; gap: 5px; font-size: .84rem; white-space: nowrap; letter-spacing: -.01em; } .x .fila b { margin-left: auto; font-variant-numeric: tabular-nums; }
+  .x .fila::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--warn); } .x .fila.b::before { background: color-mix(in srgb, var(--warn) 45%, transparent); }
+  :is(#figPrest, #figPend) .btn { margin-top: auto; text-decoration: none; font-size: .92rem; } :is(#figPrest, #figPend) .btn::after { content: "\203A"; content: "\203A" / ""; margin-left: 6px; font-size: 1.3em; line-height: 1; }
+  #figPend .btn { color: var(--warn); } #figPrest.vencido .btn { color: var(--bad); }
+
+/* ---------- con ancho: las mismas piezas, repartidas ---------- */
+@media (min-width: 821px) {
+  .wrap { max-width: 1160px; }
+  main { padding-top: 28px; gap: 26px; } .view { gap: 40px; }
+  nav.tabs button { font-size: 1rem; }
+  .toolbar { align-items: end; justify-content: space-between; gap: 14px 20px; } .toolbar label.f { flex: 0 1 280px; }
+  .seg { flex: 0 1 470px; width: auto; margin-left: auto; } .seg button { cursor: pointer; } .seg button:hover:not([aria-pressed="true"]) { color: var(--ink); background: var(--surface); }
+  .rango { order: 0; width: auto; margin-left: auto; } .rango:not([hidden]) + .seg { margin-left: 0; }
+
+  .figures, .figures.three { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "disp gan" "rep gan" "prest pend"; grid-template-rows: 1fr auto; gap: 16px; }
+  .figures > .fig.hl { grid-area: gan; } .figures > #figDisp { grid-area: disp; } .figures > #aReportar { grid-area: rep; margin: 0; } .figures > #figPrest { grid-area: prest; } .figures > #figPend { grid-area: pend; }
+  :is(#figPrest, #figPend) { padding: 18px 18px 14px; } :is(#figPrest, #figPend) .k { min-height: 0; }
+  .fig.click:hover { box-shadow: 0 0 0 2px var(--accent); } body:has(#tabEquipo[hidden]) #figDisp.click:hover { box-shadow: none; }
+  body:has(#tabEquipo:not([hidden])) .figures { grid-template-areas: "gan disp" "prest pend"; grid-template-rows: auto; }
+  /* para el administrador, lo disponible también es una ficha: verde, porque ya se puede pagar */
+  body:has(#tabEquipo:not([hidden])) #figDisp { display: flex; flex-direction: column; gap: 4px; padding: 18px 18px 14px; border: 0; border-radius: 16px; background: var(--ok-soft); }
+  body:has(#tabEquipo:not([hidden])) #figDisp .k { font-size: .92rem; line-height: 1.25; } body:has(#tabEquipo:not([hidden])) #figDisp .v { font-size: 2.2rem; line-height: 1; text-align: left; }
+  body:has(#tabEquipo:not([hidden])) #figDisp .s { color: var(--ink); } body:has(#tabEquipo:not([hidden])) #figDisp .btn { margin-top: auto; color: var(--ok); text-decoration: none; font-size: .92rem; }
+
+  .cols, .cols.even { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 48px; } .cols.solo { grid-template-columns: minmax(0, 1fr); }
+  /* los renglones, en dos columnas cuando la lista ocupa todo el ancho */
+  .view > .panel tbody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 48px; }
+  .view > .panel tbody tr { align-content: start; } .view > .panel tbody tr:nth-child(2) { border-top: 0; }
+  .view > .panel tbody tr:has(> td[colspan]), .view > .panel tbody tr.more-row { grid-column: 1 / -1; border-top: 0; }
+  /* usuarios: cada uno lleva campos para editar, así que usa todo el ancho */
+  .view > .panel tbody#tVend { grid-template-columns: minmax(0, 1fr); } .view > .panel tbody#tVend tr:nth-child(2) { border-top: 1px solid var(--line); } #tVend tr { align-items: center; gap: 8px 18px; padding: 20px 0; }
+  tr { --m: 150px; } #tVentas tr { --m: 190px; }
+  body.nube table:has(> #tVend) td:is(:not(:first-child), :not(:last-child)) { padding-inline: 0; }
+  .view > .panel .form-grid { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+}
+@media (min-width: 1000px) {
+  /* cabecera en una línea */
+  :root { --top-h: 75px; }
+  header.top .wrap { flex-wrap: nowrap; padding-block: 0; min-height: 74px; } nav.tabs { order: 0; width: auto; margin-left: auto; align-self: stretch; overflow: visible; } .whobox { margin-left: 12px; } nav.tabs button { border-top: 3px solid transparent; }
+  nav.tabs button[aria-selected="true"] { border-top-color: transparent; }
+  .figures, .figures.three { grid-template-columns: 1.05fr 1.35fr 1fr 1fr; grid-template-areas: "disp gan prest pend" "rep gan prest pend"; }
+  body:has(#tabEquipo:not([hidden])) .figures { grid-template-columns: 1.35fr 1fr 1fr 1fr; grid-template-areas: "gan disp prest pend"; }
+}
+</style>
 
 <!-- logo: la placa. Se dibuja aquí una vez y se usa en la entrada y en la cabecera -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="logoCaja" viewBox="0 0 340 190">
@@ -2330,4 +2565,53 @@ tbody tr:hover td:has(.empty) { background: transparent; }
 })();
 </script>
 
+<script>
+// El botón de la tarea diaria del vendedor, a la vista en Resumen. Solo lleva a la pestaña Ventas y abre el formulario que ya existe.
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'btn'; b.id = 'aReportar'; b.textContent = 'Reportar una venta';
+  b.addEventListener('click', () => {
+    document.querySelector('nav.tabs [data-tab="ventas"]').click();
+    if ($('saleForm').hidden) $('saleToggle').click(); else $('sCliente').focus();
+  });
+  document.querySelector('.figures').append(b);
+})();
+// Completa las tarjetas de Resumen con datos que ya están en la página (no calcula dinero):
+// el puesto en los dos rankings, los días que quedan del préstamo más urgente y en qué punto está lo pendiente.
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const nuevo = (clase, antes) => { const d = document.createElement('div'); d.className = 'x ' + clase; antes.parentNode.insertBefore(d, antes.nextSibling); return d; };
+  const nodo = (tag, clase, texto) => { const n = document.createElement(tag); if (clase) n.className = clase; if (texto != null) n.textContent = texto; return n; };
+  const num = (t) => Number(String(t).replace(/[^\d.]/g, '')) || 0;
+  const xGan = nuevo('x-puestos', $('sGan')), xPrest = nuevo('x-plazo', $('sPrest')), xPend = nuevo('x-partes', $('sPend'));
+  const admin = () => !$('tabEquipo').hidden;
+
+  function puestos() {
+    const p = (id, t) => { const li = document.querySelector(`#${id} li.me`); return li && num(li.querySelector('.val').textContent) ? [li.querySelector('.pos').textContent, t] : null; };
+    const l = admin() ? [] : [p('rankCarros', 'en carros vendidos'), p('rankDinero', 'en dinero ganado')].filter(Boolean);
+    xGan.replaceChildren(...l.map(([n, t]) => { const d = nodo('span', n === '1' ? 'uno' : ''); d.append(nodo('b', '', n + '.º'), ' ' + t); return d; }));
+  }
+  function plazo() {
+    const s = $('tPrest').querySelector('tr td:nth-child(6) .sub'), t = s ? s.textContent : '', vencido = !!s && s.classList.contains('neg');
+    $('figPrest').classList.toggle('vencido', vencido); $('figPrest').classList.toggle('limpio', !s);
+    if (!s || admin()) return xPrest.replaceChildren();   // el administrador ya lee cuántos pasan de 30 días
+    const quedan = vencido || /hoy/.test(t) ? 0 : num(t), barra = nodo('span', 'barra'), i = nodo('i');
+    i.style.width = Math.max(4, Math.min(100, (30 - quedan) / 30 * 100)) + '%'; barra.append(i);
+    xPrest.replaceChildren(barra, nodo('span', 'nota', t));
+  }
+  function partes() {
+    const m = $('sPend').textContent.match(/^(\$[\d,.]+) por aprobar · (\$[\d,.]+) con cheque en espera(?: · (.+))?$/);
+    $('figPend').classList.toggle('con-partes', !!m); $('figPend').classList.toggle('limpio', !m);
+    if (!m) return xPend.replaceChildren();
+    const barra = nodo('span', 'barra dos'), a = nodo('i'), b = nodo('i', 'b'); a.style.flexGrow = num(m[1]); b.style.flexGrow = num(m[2]); barra.append(...[num(m[1]) && a, num(m[2]) && b].filter(Boolean));
+    const fila = (c, t, v) => { const d = nodo('span', 'fila ' + c); d.append(nodo('span', '', t), nodo('b', '', v)); return d; };
+    xPend.replaceChildren(barra, fila('a', 'Por aprobar', m[1]), fila('b', 'En espera', m[2]), ...(m[3] ? [nodo('span', 'nota', m[3])] : []));
+  }
+  const todo = () => { puestos(); plazo(); partes(); };
+  const ojo = new MutationObserver(todo);
+  ['vGan', 'sPend', 'sPrest', 'tPrest', 'rankCarros', 'rankDinero'].forEach(id => ojo.observe($(id), { childList: true, subtree: true, characterData: true }));
+  todo();
+})();
+</script>
 </body></html>
