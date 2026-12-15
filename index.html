@@ -1117,14 +1117,14 @@ tbody tr:hover td:has(.empty) { background: transparent; }
   // Lo que se reparte en una venta depende de su ganancia bruta:
   //   menos de $2,000 -> la tarifa del plan del vendedor (por ejemplo $700)
   //   $2,000 exactos  -> el 60% si paga su publicidad, el 40% si no
-  //   más de $2,000   -> el 50% de la ganancia bruta, en los dos planes
+  //   más de $2,000   -> el 50% de la ganancia bruta, y nunca menos que lo que se gana con $2,000 ($1,200 si paga su publicidad)
   // Al aprobar, el reparto queda topado por esa cifra.
   const PCT_2000 = { con_publicidad: 0.6, sin_publicidad: 0.4 };
   const capFor = (vid, bruta = 0) => {
     const t = tarifaOf(vid); if (t == null) return 0;
     const b = Number(bruta) || 0;
     if (b < 2000) return t;
-    return Math.round(b * (b > 2000 ? 0.5 : PCT_2000[planOf(vid)]) * 100) / 100;
+    return Math.max(2000 * PCT_2000[planOf(vid)], b > 2000 ? Math.round(b * 50) / 100 : 0);
   };
   const decide = (s, estado) => {
     const tope = s.reparto.length ? capFor(s.reparto[0].vendedorId, s.gananciaBruta) : 0, tot = sum(s.reparto, r => Number(r.monto) || 0), k = tot > tope && tot > 0 ? tope / tot : 1;
