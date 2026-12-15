@@ -418,7 +418,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
       <div class="mini" id="fbMini">
         <div><span class="k">Gasto en anuncios</span><span class="v" id="fbGasto">—</span><span class="s" id="fbGastoS">&nbsp;</span></div>
         <div><span class="k">Costo por venta</span><span class="v" id="fbCpv">—</span><span class="s" id="fbCpvS">&nbsp;</span></div>
-        <div><span class="k">Tu ganancia después de anuncios</span><span class="v" id="fbNeta">—</span><span class="s" id="fbNetaS">&nbsp;</span></div>
+        <div><span class="k">Ganancia de la compañía después de anuncios</span><span class="v" id="fbNeta">—</span><span class="s" id="fbNetaS">&nbsp;</span></div>
       </div>
       <div class="tbl-wrap"><table>
         <thead><tr><th>Campaña</th><th class="r">Gasto</th><th class="r">Parte del gasto</th></tr></thead>
@@ -664,6 +664,8 @@ tbody tr:hover td:has(.empty) { background: transparent; }
   // cancelada: el administrador declaró que ese cheque o esa venta no se dio; deja de contar
   const cancelada = (s) => (state.chq[s.id] || {}).estado === 'rebotado';
   const okSale = (s) => estadoDe(s) === 'aprobada' && !cancelada(s);
+  // ganancia bruta de la compañía: lo que queda del Broker Fee de una venta después de pagar a sus vendedores
+  const brutaCia = (s) => s.gananciaBruta - sum(s.reparto, r => shareOf(s, r.vendedorId));
   const waiting = (s) => estadoDe(s) === 'pendiente' && !cancelada(s);
   const gan = (s) => okSale(s) ? aprobShare(s, s.vendedorId) : 0;
   const chqEst = (s) => (state.chq[s.id] || {}).estado || 'pendiente';
@@ -776,7 +778,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     $('fbCpv').textContent = okP.length && tot ? money(tot / okP.length) : '—';
     $('fbCpvS').textContent = `${okP.length} ${okP.length === 1 ? 'venta aprobada' : 'ventas aprobadas'} de todo el equipo`;
     $('fbNeta').textContent = money(mia - tot); $('fbNeta').className = 'v' + (mia - tot < 0 ? ' neg' : '');
-    $('fbNetaS').textContent = `Tu ganancia ${money(mia)} − anuncios ${money(tot)}`;
+    $('fbNetaS').textContent = `Ganancia de la compañía sin préstamos internos ${money(mia)} − anuncios ${money(tot)}`;
     // barra: vista previa del archivo, aviso, o de qué fechas hay datos
     const acts = $('fbActs');
     if (fbDraft) {
@@ -904,12 +906,12 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     const nOk = inP.filter(okSale).length;
     $('sGan').textContent = `${nOk} ${nOk === 1 ? 'venta aprobada' : 'ventas aprobadas'}` + (scopeVend() ? '' : ' · todo el equipo');
     if (state.isAdmin && !scopeVend()) {
-      // ganancia del administrador: ganancia bruta menos lo que se llevan los vendedores, solo ventas aprobadas
+      // ganancia bruta de la compañía, solo ventas aprobadas; el préstamo interno no la cambia: se informa aparte
       const okP = allSales().filter(s => okSale(s) && inRange(s, range));
       const bruta = sum(okP, s => s.gananciaBruta), vend = sum(inP, gan), prest = sum(okP, s => Number(s.prestamoInterno) || 0);
-      $('kGan').textContent = state.period === 'hoy' ? 'Tu ganancia de hoy' : `Tu ganancia ${pw}`;
-      $('vGan').textContent = money(bruta - prest - vend);
-      $('sGan').textContent = `Broker Fee ${money(bruta)}${prest ? ` − préstamo interno ${money(prest)}` : ''} − vendedores ${money(vend)} · ${okP.length} ${okP.length === 1 ? 'venta' : 'ventas'}`;
+      $('kGan').textContent = state.period === 'hoy' ? 'Ganancia bruta de la compañía hoy' : `Ganancia bruta de la compañía ${pw}`;
+      $('vGan').textContent = money(bruta - vend);
+      $('sGan').textContent = `Broker Fee ${money(bruta)} − vendedores ${money(vend)} · ${okP.length} ${okP.length === 1 ? 'venta' : 'ventas'}${prest ? ` · quitando préstamos internos (${money(prest)}): ${money(bruta - vend - prest)}` : ''}`;
     }
     $('figPrest').hidden = !state.isAdmin; $('figPrest').parentNode.classList.toggle('three', !state.isAdmin);
     if (state.isAdmin) {
@@ -938,8 +940,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     $('sPend').textContent = (vPorAprobar + vEsperaChq) ? `${money(vPorAprobar)} por aprobar · ${money(vEsperaChq)} con cheque en espera` + (listos.length ? ` · ${listos.length} ${listos.length === 1 ? 'cheque' : 'cheques'} por declarar` : '') : 'Nada pendiente';
 
     $('porVendLbl').textContent = pw;
-    const adminGan = (s) => s.gananciaBruta - (Number(s.prestamoInterno) || 0) - sum(s.reparto, r => aprobShare(s, r.vendedorId));
-    $('thPV').textContent = state.isAdmin ? 'Tu ganancia' : 'Ganancia'; $('thPVm').textContent = state.isAdmin ? 'Ganancia del vendedor' : 'Ganancia del mes';
+    $('thPV').textContent = state.isAdmin ? 'Ganancia bruta de la compañía' : 'Ganancia'; $('thPVm').textContent = state.isAdmin ? 'Ganancia del vendedor' : 'Ganancia del mes';
     const hideM = !state.isAdmin && state.period === 'mes';   // para el vendedor, con "Este mes" las dos columnas dirían lo mismo
     $('thPVm').hidden = hideM;
     const vends = sortedProfiles().filter(v => v.baja ? partsOf(v.id).length : (planOf(v.id) || partsOf(v.id).length));
@@ -957,7 +958,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
         // la venta se le cuenta solo al vendedor principal (el primero); los demás ganan su parte pero no suman venta
         const pr = allSales().filter(s => okSale(s) && s.reparto.length && s.reparto[0].vendedorId === v.id);
         const nPr = pr.filter(s => inRange(s, range)).length;
-        if (state.isAdmin) return { v, n: nPr, g: sum(pr.filter(s => inRange(s, range)), adminGan), m: sum(p, gan) };
+        if (state.isAdmin) return { v, n: nPr, g: sum(pr.filter(s => inRange(s, range)), brutaCia), m: sum(p, gan) };
         return { v, n: nPr, g: sum(p, gan), m: sum(vs.filter(s => s.fecha >= ms), gan) };
       }).sort((a, b) => b.g - a.g || b.m - a.m).map((r, i) => ({ ...r, pos: i + 1 }));
       // el vendedor ve primero su propia fila, resaltada; los demás siguen en orden de ganancia
@@ -1013,9 +1014,9 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     const t = today(); const days = [];
     for (let i = 13; i >= 0; i--) days.push(addDays(t, -i));
     const own = state.isAdmin && !scopeVend();
-    $('chartTitle').textContent = own ? 'Tu ganancia, últimos 14 días' : 'Ganancia, últimos 14 días';
+    $('chartTitle').textContent = own ? 'Ganancia bruta de la compañía, últimos 14 días' : 'Ganancia, últimos 14 días';
     const vals = days.map(d => own
-      ? sum(allSales().filter(s => okSale(s) && s.fecha === d), s => s.gananciaBruta - (Number(s.prestamoInterno) || 0)) - sum(mine.filter(s => s.fecha === d), gan)
+      ? sum(allSales().filter(s => okSale(s) && s.fecha === d), brutaCia)
       : sum(mine.filter(s => s.fecha === d), gan));
     $('chartTotal').textContent = money(vals.reduce((a, b) => a + b, 0));
     const W = 420, H = 180, L = 8, R = 8, T = 10, B = 26;
@@ -1078,7 +1079,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
             state.isAdmin ? el('button', { class: 'btn ' + ((state.chq[s.id] || {}).prestamoSaldado ? 'ghost ' : '') + 'small', type: 'button', style: 'margin-top:4px', text: (state.chq[s.id] || {}).prestamoSaldado ? 'Deshacer pago' : 'Préstamo pagado', onclick: () => setSaldo(s, !(state.chq[s.id] || {}).prestamoSaldado) }) : null]) : null,
           s.prestamoDealer > 0 ? el('div', {}, [money(s.prestamoDealer), el('span', { class: 'sub', text: 'Del dealer' })]) : null
         ] : '—'),
-        el('td', { class: 'r', text: s.gananciaBruta ? money(s.gananciaBruta) : '—' }),
+        el('td', { class: 'r' }, s.gananciaBruta ? [money(s.gananciaBruta), state.isAdmin && (okSale(s) || waiting(s)) ? el('span', { class: 'sub', text: 'Compañía ' + money(brutaCia(s)) }) : null] : '—'),
         el('td', { class: 'r' }, [!okSale(s) && !waiting(s) ? '—' : money(sc ? shareOf(s, sc) : total),
           el('span', { class: 'sub' }, el('span', { class: 'pill ' + (cobrable(s) ? '' : bad ? 'bad' : 'warn'), text: cobrable(s) ? 'Disponible para cobrar' : okSale(s) && chqEst(s) === 'cobrado' ? 'Préstamo interno por pagar' : okSale(s) ? 'Cheque en espera' : waiting(s) ? 'Por aprobar' : cancelada(s) ? 'Cancelada' : 'Rechazada' }))]),
         el('td', { class: 'acts' }, el('div', { class: 'row-actions' }, [
@@ -1165,7 +1166,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
   function repartoResumen() {
     const b = brutaVal(), t = draftSum(), r = $('rResumen'), err = repartoErr();
     r.className = err ? 'err' : '';
-    r.textContent = !draft.length ? 'Añade al menos un vendedor' : err || (b > 0 ? `Repartido ${money(t)} de ${money(b)} · queda ${money(b - t)}` : `Repartido ${money(t)} · falta el Broker Fee`);
+    r.textContent = !draft.length ? 'Añade al menos un vendedor' : err || (b > 0 ? `Repartido ${money(t)} de ${money(b)} · ${state.isAdmin ? 'ganancia bruta de la compañía' : 'queda'} ${money(b - t)}` : `Repartido ${money(t)} · falta el Broker Fee`);
     $('rRows').querySelectorAll('input').forEach(x => x.classList.toggle('invalid', !!err));
   }
   function renderReparto() {
