@@ -1114,8 +1114,9 @@ tbody tr:hover td:has(.empty) { background: transparent; }
   }
   $('ventasQ').addEventListener('input', () => { delete lim.ventas; renderVentas(); labelTables(); });
 
-  // Lo que se reparte en una venta depende de su ganancia bruta:
-  //   menos de $2,000 -> la tarifa del plan del vendedor (por ejemplo $700)
+  // Lo que se reparte en una venta depende de su Broker Fee (gananciaBruta en los datos):
+  //   menos de $1,700 -> el 50% del Broker Fee, en los dos planes
+  //   $1,700 a $1,999 -> la tarifa del plan del vendedor (por ejemplo $700); también mientras no se ha escrito el Broker Fee
   //   $2,000 exactos  -> el 60% si paga su publicidad, el 40% si no
   //   más de $2,000   -> el 50% de la ganancia bruta, y nunca menos que lo que se gana con $2,000 ($1,200 si paga su publicidad)
   // Al aprobar, el reparto queda topado por esa cifra.
@@ -1123,6 +1124,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
   const capFor = (vid, bruta = 0) => {
     const t = tarifaOf(vid); if (t == null) return 0;
     const b = Number(bruta) || 0;
+    if (b > 0 && b < 1700) return Math.round(b * 50) / 100;
     if (b < 2000) return t;
     return Math.max(2000 * PCT_2000[planOf(vid)], b > 2000 ? Math.round(b * 50) / 100 : 0);
   };
