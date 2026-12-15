@@ -648,6 +648,7 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
   body:has(#tabEquipo:not([hidden])) .figures { grid-template-columns: 1.35fr 1fr 1fr 1fr; grid-template-areas: "gan disp prest pend"; }
 }
 #figDisp .v { white-space: nowrap; }
+.chart text.monto { fill: var(--ink); font-weight: 700; }
 @media (min-width: 1000px) { body:has(#tabEquipo[hidden]) #figDisp .v.larga { font-size: clamp(2.6rem, 4.4vw, 3.5rem); } }
 </style>
 
@@ -772,7 +773,7 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
         </table></div>
       </div>
       <div class="panel">
-        <div class="ph"><span id="chartTitle">Ganancia, últimos 14 días</span> <small id="chartTotal"></small></div>
+        <div class="ph"><span id="chartTitle">Ganancia, últimos 6 meses</span> <small id="chartTotal"></small></div>
         <div class="body chart" id="chart"></div>
       </div>
     </div>
@@ -1563,6 +1564,22 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
     $('dRent').hidden = !x;
     $('dRent').textContent = x ? `Solo el administrador ve esta línea: dejó ${money(x.bruta)} − su parte ${money(x.parte)} (publicidad ${money(x.gasto)} ÷ ${x.vendedores} vendedores)` : '';
   }
+  // Los rankings de un vendedor: él solo recibe sus ventas, así que los totales de sus compañeros los da el servidor
+  const rkg = { clave: '', rango: '', tot: null, error: false };
+  function totalesEquipo(range) {
+    const rango = range.join('|'), suyas = allSales().filter(s => okSale(s) && inRange(s, range));
+    const clave = [rango, suyas.length, sum(suyas, s => aprobShare(s, meId())), Math.floor(Date.now() / 300e3)].join('|');
+    if (rkg.clave !== clave) {
+      if (rkg.rango !== rango) { rkg.tot = null; rkg.error = false; }
+      rkg.clave = clave; rkg.rango = rango;
+      fetch(`/api/ranking?desde=${range[0]}&hasta=${range[1]}`, { headers: { accept: 'application/json' } })
+        .then(r => r.ok ? r.json() : Promise.reject()).then(j => { if (rkg.clave === clave) { rkg.tot = j.totales; rkg.error = false; render(); } })
+        .catch(() => { if (rkg.clave === clave) { rkg.error = !rkg.tot; render(); } });
+    }
+    return rkg.tot;
+  }
+  // lo de los compañeros no llega solo a la pantalla del vendedor: se revisa cada minuto, y se pide de nuevo cada cinco
+  setInterval(() => { if (state.nube && !state.realAdmin && state.tab === 'resumen' && !document.hidden && planOf(meId())) renderResumen(); }, 60e3);
   function renderResumen() {
     const range = periodRange(); const pw = periodWord();
     renderRent(range, pw);
@@ -1657,7 +1674,8 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
     }
 
     // dos rankings del periodo, visibles para todos: carros vendidos (cuenta al vendedor principal) y dinero ganado por el vendedor
-    const rk = vends.map(v => ({ v,
+    const remoto = state.nube && !state.realAdmin, tot = remoto && meId() ? totalesEquipo(range) : null;
+    const rk = remoto ? (tot ? sortedProfiles().filter(v => tot[v.id] || (!v.baja && planOf(v.id))).map(v => ({ v, n: (tot[v.id] || [0])[0], d: (tot[v.id] || [0, 0])[1] })) : []) : vends.map(v => ({ v,
       n: allSales().filter(s => okSale(s) && inRange(s, range) && cuentaPara(s, v.id)).length,
       d: sum(partsOf(v.id).filter(s => okSale(s) && inRange(s, range)), gan) }));
     const rankList = (id, key, fmt) => {
@@ -1668,7 +1686,7 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
         el('span', { class: 'nm', text: (r.v.nombre || 'Sin nombre') + (r.v.id === meId() ? ' (tú)' : '') }),
         el('span', { class: 'val', text: fmt(r[key]) }),
         el('span', { class: 'bar' }, el('i', { style: `width:${max ? Math.round(r[key] / max * 100) : 0}%` }))
-      ])) : [el('li', { class: 'none', text: 'Aún no hay vendedores activos.' })]));
+      ])) : [el('li', { class: 'none', text: remoto && !tot ? (rkg.error ? 'No se pudo cargar. Se intenta de nuevo en unos minutos.' : 'Calculando…') : 'Aún no hay vendedores activos.' })]));
     };
     rankList('rankCarros', 'n', (n) => String(n)); rankList('rankDinero', 'd', money);
     $('rankLbl1').textContent = pw; $('rankLbl2').textContent = pw;
@@ -1680,30 +1698,30 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
     renderFb(range, pw);
   }
 
+  // ganancia de los últimos seis meses, uno por barra; el último es el mes en curso, hasta hoy
   function renderChart(mine) {
-    const t = today(); const days = [];
-    for (let i = 13; i >= 0; i--) days.push(addDays(t, -i));
-    const own = state.isAdmin && !scopeVend();
-    $('chartTitle').textContent = own ? 'Ganancia bruta de la compañía, últimos 14 días' : 'Ganancia, últimos 14 días';
-    const vals = days.map(d => own
-      ? sum(allSales().filter(s => okSale(s) && s.fecha === d), brutaCia)
-      : sum(mine.filter(s => s.fecha === d), gan));
-    $('chartTotal').textContent = money(vals.reduce((a, b) => a + b, 0));
-    const W = 420, H = 180, L = 8, R = 8, T = 10, B = 26;
-    const max = Math.max(...vals, 0);
-    if (!max) { $('chart').replaceChildren(el('div', { class: 'empty' }, [el('strong', { text: 'Sin ventas en estos 14 días' }), el('span', { text: 'Las barras aparecen al registrar ventas.' })])); return; }
-    const bw = (W - L - R) / days.length, ih = H - T - B;
+    const t = parse(today()), own = state.isAdmin && !scopeVend();
+    const meses = Array.from({ length: 6 }, (_, i) => iso(new Date(t.getFullYear(), t.getMonth() - 5 + i, 1)).slice(0, 7));
+    const lista = own ? allSales().filter(okSale) : mine;
+    const vals = meses.map(m => Math.round(sum(lista.filter(s => s.fecha.startsWith(m) && s.fecha <= today()), own ? brutaCia : gan) * 100) / 100);
+    const nombre = (m, f) => parse(m + '-01').toLocaleDateString('es', f);
+    $('chartTitle').textContent = own ? 'Ganancia bruta de la compañía, últimos 6 meses' : 'Ganancia, últimos 6 meses';
+    const total = vals.reduce((a, b) => a + b, 0), max = Math.max(...vals, 0);
+    $('chartTotal').textContent = money(total);
+    if (!max) { $('chart').replaceChildren(el('div', { class: 'empty' }, [el('strong', { text: 'Sin ganancia en estos 6 meses' }), el('span', { text: 'Las barras aparecen cuando haya ventas aprobadas.' })])); return; }
+    const W = 420, H = 190, L = 8, R = 8, T = 24, B = 26, bw = (W - L - R) / meses.length, ih = H - T - B;
     const ns = 'http://www.w3.org/2000/svg';
-    const mk = (tag, a) => { const n = document.createElementNS(ns, tag); for (const k in a) n.setAttribute(k, a[k]); return n; };
-    const svg = mk('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Ganancia por día de los últimos 14 días' });
-    [0, 0.5, 1].forEach(f => svg.append(mk('line', { class: 'grid', x1: L, x2: W - R, y1: T + ih * (1 - f), y2: T + ih * (1 - f) })));
-    vals.forEach((v, i) => {
-      v = Math.max(v, 0); const h = ih * v / max, x = L + i * bw + bw * 0.15;
-      const r = mk('rect', { class: 'bar' + (i === days.length - 1 ? ' today' : ''), x, y: T + ih - h, width: bw * 0.7, height: Math.max(h, v ? 1.5 : 0), rx: 4 });
-      const tt = document.createElementNS(ns, 'title'); tt.textContent = `${fmtShort(days[i])}: ${money(v)}`; r.append(tt); svg.append(r);
-      if (i % 2 === 1 || i === days.length - 1) { const tx = mk('text', { x: x + bw * 0.35, y: H - 8, 'text-anchor': 'middle' }); tx.textContent = i === days.length - 1 ? 'Hoy' : parse(days[i]).getDate(); svg.append(tx); }
+    const mk = (tag, a, txt) => { const n = document.createElementNS(ns, tag); for (const k in a) n.setAttribute(k, a[k]); if (txt != null) n.textContent = txt; return n; };
+    const svg = mk('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Ganancia por mes: ' + meses.map((m, k) => `${nombre(m, { month: 'long' })} ${money(vals[k])}`).join(', ') });
+    svg.append(mk('line', { class: 'grid', x1: L, x2: W - R, y1: T + ih, y2: T + ih }));
+    vals.forEach((v, k) => {
+      const h = v > 0 ? Math.max(ih * v / max, 1.5) : 0, x = L + k * bw + bw * 0.15, cx = x + bw * 0.35, act = k === meses.length - 1;
+      const r = mk('rect', { class: 'bar' + (act ? ' today' : ''), x, y: T + ih - h, width: bw * 0.7, height: h, rx: 4 });
+      r.append(mk('title', {}, `${nombre(meses[k], { month: 'long', year: 'numeric' })}${act ? ' (hasta hoy)' : ''}: ${money(v)}`));
+      svg.append(r, mk('text', { class: 'monto', x: cx, y: T + ih - h - 6, 'text-anchor': 'middle' }, money(Math.round(v))),
+        mk('text', { x: cx, y: H - 8, 'text-anchor': 'middle' }, nombre(meses[k], { month: 'short' }).replace('.', '')));
     });
-    $('chartTotal').textContent = `${money(vals.reduce((a, b) => a + b, 0))} · mejor día ${money(max)}`;
+    $('chartTotal').textContent = `${money(total)} · mejor mes ${money(max)}`;
     $('chart').replaceChildren(svg);
   }
 
