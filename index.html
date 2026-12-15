@@ -695,6 +695,9 @@ tbody tr:hover td:has(.empty) { background: transparent; }
   const isLinked = () => meId() !== state.uid;
   // bajo qué cuenta se guardan las ventas que se reportan: la propia o, si el administrador entró como un vendedor, la de ese vendedor
   const cuentaVentas = () => state.verComo ? (profileById(state.verComo) || {}).cuenta || state.verComo : state.uid;
+  // la venta (el carro) se le cuenta solo al primer vendedor; los demás ganan su parte pero no suman venta
+  const cuentaPara = (s, vid) => !!s.reparto.length && s.reparto[0].vendedorId === vid;
+  const enOtras = (n) => n ? ` · participó en ${n} más de otros vendedores` : '';
   const esMia = (s) => s.owner === cuentaVentas() || !!state.verComo && s.owner === state.verComo;
   const myProfile = () => profileById(meId());
   const estadoDe = (s) => (state.aprob[s.id] || {}).estado || 'pendiente';
@@ -1065,8 +1068,8 @@ tbody tr:hover td:has(.empty) { background: transparent; }
 
     $('kGan').textContent = state.period === 'hoy' ? 'Ganancia de hoy' : `Ganancia ${pw}`;
     $('vGan').textContent = money(sum(inP, gan));
-    const nOk = inP.filter(okSale).length;
-    $('sGan').textContent = `${nOk} ${nOk === 1 ? 'venta aprobada' : 'ventas aprobadas'}` + (scopeVend() ? '' : ' · todo el equipo');
+    const okMias = inP.filter(okSale), nOk = okMias.filter(s => cuentaPara(s, s.vendedorId)).length;
+    $('sGan').textContent = `${nOk} ${nOk === 1 ? 'venta aprobada' : 'ventas aprobadas'}` + (scopeVend() ? enOtras(okMias.length - nOk) : ' · todo el equipo');
     if (state.isAdmin && !scopeVend()) {
       // ganancia bruta de la compañía, solo ventas aprobadas; el préstamo interno no la cambia: se informa aparte
       const okP = allSales().filter(s => okSale(s) && inRange(s, range));
@@ -1127,7 +1130,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
         const vs = partsOf(v.id).filter(okSale);
         const p = vs.filter(s => inRange(s, range));
         // la venta se le cuenta solo al vendedor principal (el primero); los demás ganan su parte pero no suman venta
-        const pr = allSales().filter(s => okSale(s) && s.reparto.length && s.reparto[0].vendedorId === v.id);
+        const pr = allSales().filter(s => okSale(s) && cuentaPara(s, v.id));
         const nPr = pr.filter(s => inRange(s, range)).length;
         if (state.isAdmin) return { v, n: nPr, g: sum(pr.filter(s => inRange(s, range)), brutaCia), m: sum(p, gan) };
         return { v, n: nPr, g: sum(p, gan), m: sum(vs.filter(s => s.fecha >= ms), gan) };
@@ -1147,7 +1150,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
 
     // dos rankings del periodo, visibles para todos: carros vendidos (cuenta al vendedor principal) y dinero ganado por el vendedor
     const rk = vends.map(v => ({ v,
-      n: allSales().filter(s => okSale(s) && inRange(s, range) && s.reparto.length && s.reparto[0].vendedorId === v.id).length,
+      n: allSales().filter(s => okSale(s) && inRange(s, range) && cuentaPara(s, v.id)).length,
       d: sum(partsOf(v.id).filter(s => okSale(s) && inRange(s, range)), gan) }));
     const rankList = (id, key, fmt) => {
       const rows = rk.slice().sort((a, b) => b[key] - a[key] || (a.v.nombre || '').localeCompare(b.v.nombre || ''));
@@ -1222,7 +1225,8 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     const found = allSales().filter(s => involves(s) && enLista(s.fecha)).filter(saleMatcher(q));
     const list = found.sort((a, b) => (state.isAdmin ? waiting(b) - waiting(a) : 0) || b.fecha.localeCompare(a.fecha) || (b.creado || 0) - (a.creado || 0));
     $('ventasQInfo').textContent = q ? `${found.length} ${found.length === 1 ? 'venta encontrada' : 'ventas encontradas'}` : '';
-    $('ventasLbl').textContent = `${sc ? vendName(sc) : 'Todo el equipo'}${listaWord()} · ${found.length} ${found.length === 1 ? 'venta' : 'ventas'}`;
+    const nCuenta = sc ? found.filter(s => cuentaPara(s, sc)).length : found.length;
+    $('ventasLbl').textContent = `${sc ? vendName(sc) : 'Todo el equipo'}${listaWord()} · ${nCuenta} ${nCuenta === 1 ? 'venta' : 'ventas'}${enOtras(found.length - nCuenta)}`;
     $('thGan').textContent = sc ? (state.isAdmin ? 'Su parte' : 'Tu parte') : 'Repartido';
     const lv = limited('ventas', list, 20, 7);
     $('tVentas').replaceChildren(...(list.length ? [...lv.rows.map(s => {
@@ -1341,7 +1345,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
       inp.addEventListener('input', () => { d.monto = Number(inp.value) || 0; repartoResumen(); });
       const fixed = !state.isAdmin && d.vid === meId();
       return el('div', { class: 'rrow' }, [
-        el('div', { class: 'nm' }, [vendName(d.vid) + (d.vid === meId() ? ' (tú)' : ''), el('span', { class: 'sub', text: i ? (PLANES[planOf(d.vid)] || 'Sin plan') : `${PLANES[planOf(d.vid)] || 'Sin plan'} · a repartir ${money(cap)}` })]),
+        el('div', { class: 'nm' }, [vendName(d.vid) + (d.vid === meId() ? ' (tú)' : ''), el('span', { class: 'sub', text: i ? (PLANES[planOf(d.vid)] || 'Sin plan') : `${PLANES[planOf(d.vid)] || 'Sin plan'} · a repartir ${money(cap)}${draft.length > 1 ? ' · se le cuenta la venta' : ''}` })]),
         inp,
         fixed ? el('span') : el('button', { class: 'btn danger small', type: 'button', text: 'Quitar', onclick: () => { draft = draft.filter(x => x !== d); equalSplit(); renderReparto(); } })
       ]);
@@ -1589,7 +1593,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
         el('td', { class: 'solo-nube' }, tipo),
         el('td', {}, esAdmin(v) && !planOf(v.id) ? '—' : sel),
         el('td', {}, cuenta),
-        el('td', { class: 'r', text: String(vv.filter(s => s.reparto[0].vendedorId === v.id).length) }),
+        el('td', { class: 'r', text: String(vv.filter(s => cuentaPara(s, v.id)).length) }),
         el('td', { class: 'r', text: money(sum(vv, gan)) }),
         el('td', { class: 'acts' }, canRemove ? el('div', { class: 'row-actions' }, armedDelete('Quitar', () => db.doc('vendedores/' + v.id).update({ baja: Date.now() }))) : null)
       ]);
@@ -1961,7 +1965,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     if (!state.realAdmin) return formMsg('lMsg', state.nube ? 'Esta cuenta de Google no es la del administrador.' : 'Esta cuenta de Claude no es la del administrador. Solo la cuenta dueña de la página puede entrar como administrador.', true);
     state.isAdmin = true; state.verComo = ''; state.entered = true; formMsg('lMsg', ''); window.scrollTo(0, 0); render();
   });
-  $('logoutBtn').addEventListener('click', () => { state.entered = false; state.loginTry = ''; state.verComo = ''; state.isAdmin = state.realAdmin; formMsg('lMsg', ''); render(); window.scrollTo(0, 0); });
+  $('logoutBtn').addEventListener('click', () => { state.entered = false; state.loginTry = ''; state.verComo = ''; state.isAdmin = state.realAdmin; formMsg('lMsg', ''); resetSaleForm(); formMsg('sMsg', ''); render(); window.scrollTo(0, 0); });
 
   // ---------- datos ----------
   const clean = (d) => ({ id: d.id, ...d.data() });
