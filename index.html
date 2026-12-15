@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html lang="es"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Caja del Equipo de Ventas</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,11 +14,11 @@
   --ink: #141a33;
   --muted: #5b6480;
   --line: #dde1eb;
-  --field: #b7bfd1;
+  --field: #7c86a2;
   --accent: #2438a6;
   --accent-2: #1a2b85;
   --accent-soft: #e4e8fa;
-  --ok: #0d7d4f;
+  --ok: #0b7248;
   --ok-soft: #dcf2e6;
   --warn: #8f5407;
   --warn-soft: #fdf0d9;
@@ -33,24 +33,31 @@
   --shadow: 0 1px 2px rgba(20, 26, 51, .05), 0 8px 24px -14px rgba(20, 26, 51, .14);
   --glass: rgba(255, 255, 255, .84);
   --r: 12px;
+  /* cuatro tamaños de texto (las cifras grandes van aparte) y una sola altura para campos y botones */
+  --t1: .8rem; --t2: .88rem; --t3: .95rem; --t4: 1.2rem;
+  --ctl: 44px; --ctl-s: 34px;
+  --top-h: 80px;
   --display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
   --body: "Barlow", "Segoe UI", system-ui, sans-serif;
   --mono: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --bg: #0c1220; --surface: #131b2d; --surface-2: #19233a; --ink: #e8ecf6; --muted: #94a1bb; --line: #25304a; --field: #3d4a68;
+  --bg: #0c1220; --surface: #131b2d; --surface-2: #19233a; --ink: #e8ecf6; --muted: #94a1bb; --line: #25304a; --field: #66759b;
   --accent: #9fb0ff; --accent-2: #b7c4ff; --accent-soft: #1e2853; --ok: #4fd18f; --ok-soft: #12352a; --warn: #f0b155; --warn-soft: #382a12;
   --bad: #f59186; --bad-soft: #3b1d1a; --hero-bg: #edf0f8; --hero-fg: #131a36; --hero-line: rgba(19, 26, 54, .08); --hero-cut: rgba(19, 26, 54, .34);
   --plate-bg: #edf0f8; --plate-fg: #18245f; --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 28px -14px rgba(0, 0, 0, .6); --glass: rgba(19, 27, 45, .84);
   color-scheme: dark } }
 :root[data-theme="dark"] {
-  --bg: #0c1220; --surface: #131b2d; --surface-2: #19233a; --ink: #e8ecf6; --muted: #94a1bb; --line: #25304a; --field: #3d4a68;
+  --bg: #0c1220; --surface: #131b2d; --surface-2: #19233a; --ink: #e8ecf6; --muted: #94a1bb; --line: #25304a; --field: #66759b;
   --accent: #9fb0ff; --accent-2: #b7c4ff; --accent-soft: #1e2853; --ok: #4fd18f; --ok-soft: #12352a; --warn: #f0b155; --warn-soft: #382a12;
   --bad: #f59186; --bad-soft: #3b1d1a; --hero-bg: #edf0f8; --hero-fg: #131a36; --hero-line: rgba(19, 26, 54, .08); --hero-cut: rgba(19, 26, 54, .34);
   --plate-bg: #edf0f8; --plate-fg: #18245f; --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 28px -14px rgba(0, 0, 0, .6); --glass: rgba(19, 27, 45, .84);
   color-scheme: dark }
 
 * { box-sizing: border-box; }
+/* al saltar a un panel o a un campo, que no quede debajo de la cabecera fija */
+html { scroll-padding-top: calc(var(--top-h) + 12px + env(safe-area-inset-top, 0px)); }
+.vh { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; min-height: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
 .wrap { max-width: 1280px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
@@ -59,17 +66,17 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 header.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--glass); -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px); border-bottom: 1px solid var(--line); }
 header.top .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding-block: 12px; }
 .brand { display: flex; flex-direction: column; min-width: 0; gap: 3px; }
-.brand h1 { display: flex; align-items: center; gap: 9px; font-family: var(--display); font-size: 1.2rem; font-weight: 600; margin: 0; letter-spacing: .01em; white-space: nowrap; }
+.brand h1 { display: flex; align-items: center; gap: 9px; font-family: var(--display); font-size: var(--t4); font-weight: 600; margin: 0; letter-spacing: .01em; white-space: nowrap; }
 /* la marca es una placa de auto: letras estrechas en negrita dentro de un marco doble */
-.plate { display: inline-block; font: 800 1.15rem/1 var(--display); letter-spacing: .12em; text-indent: .12em; padding: 5px 8px 4px; border-radius: 6px; background: var(--plate-bg); color: var(--plate-fg); border: 2px solid var(--plate-fg); box-shadow: inset 0 0 0 1.5px var(--plate-bg), inset 0 0 0 2.5px var(--plate-fg); }
-.brand > span { font-size: 0.84rem; color: var(--muted); }
+.plate { display: inline-block; font: 800 var(--t4)/1 var(--display); letter-spacing: .12em; text-indent: .12em; padding: 5px 8px 4px; border-radius: 6px; background: var(--plate-bg); color: var(--plate-fg); border: 2px solid var(--plate-fg); box-shadow: inset 0 0 0 1.5px var(--plate-bg), inset 0 0 0 2.5px var(--plate-fg); }
+.brand > span { font-size: var(--t2); color: var(--muted); }
 nav.tabs { display: flex; gap: 2px; margin-left: auto; padding: 4px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 nav.tabs::-webkit-scrollbar { display: none; }
-nav.tabs button { font: 600 0.95rem var(--body); border: 0; background: transparent; color: var(--muted); padding: 7px 14px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
+nav.tabs button { font: 600 var(--t3) var(--body); border: 0; background: transparent; color: var(--muted); padding: 7px 14px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
 nav.tabs button:hover { color: var(--ink); }
 nav.tabs button[aria-selected="true"] { background: var(--accent); color: var(--surface); }
-nav.tabs .badge { display: inline-block; min-width: 1.5em; padding: 0 6px; margin-left: 6px; border-radius: 5px; background: var(--warn); color: var(--surface); font-size: 0.76rem; font-weight: 700; text-align: center; }
-.who { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; font-weight: 500; color: var(--muted); }
+nav.tabs .badge { display: inline-block; min-width: 1.5em; padding: 0 6px; margin-left: 6px; border-radius: 5px; background: var(--warn); color: var(--surface); font-size: var(--t1); font-weight: 700; text-align: center; }
+.who { display: flex; align-items: center; gap: 8px; font-size: var(--t2); font-weight: 500; color: var(--muted); }
 .whobox { display: flex; align-items: center; gap: 10px; }
 .who img { width: 28px; height: 28px; border-radius: 50%; box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--line); }
 
@@ -82,23 +89,27 @@ section[hidden] { display: none; }
 .toolbar .grow { flex: 1; }
 .seg { display: inline-flex; gap: 2px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .rango { display: flex; gap: 10px; flex-wrap: wrap; }
-.rango label { display: flex; align-items: center; gap: 8px; font-size: .9rem; font-weight: 600; color: var(--muted); }
+.rango label { display: flex; align-items: center; gap: 8px; font-size: var(--t2); font-weight: 600; color: var(--muted); }
 .rango input { width: auto; }
-.seg button { font: 600 0.92rem var(--body); border: 0; background: transparent; color: var(--muted); padding: 6px 14px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
+.seg button { font: 600 var(--t3) var(--body); min-height: var(--ctl-s); border: 0; background: transparent; color: var(--muted); padding: 6px 14px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
 
-label.f { display: grid; gap: 6px; font-family: var(--display); font-size: 0.86rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
-input, select, textarea { font: 500 1rem var(--body); text-transform: none; letter-spacing: 0; color: var(--ink); background: var(--surface-2); border: 1px solid var(--field); border-radius: 8px; padding: 10px 12px; min-width: 0; width: 100%; }
+label.f, .f-tit { display: grid; gap: 6px; font-family: var(--display); font-size: var(--t2); color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
+/* altura fija: la fecha y las listas miden lo mismo que los demás campos y que los botones */
+input, select, textarea { font: 500 1rem var(--body); text-transform: none; letter-spacing: 0; color: var(--ink); background: var(--surface-2); border: 1px solid var(--field); border-radius: 8px; padding: 0 12px; min-height: var(--ctl); min-width: 0; width: 100%; }
+input:placeholder-shown { text-overflow: ellipsis; }
+input::placeholder { color: var(--muted); opacity: 1; }
 .invalid, .invalid:focus { border-color: var(--bad); box-shadow: 0 0 0 3px var(--bad-soft); }
 input:hover, select:hover { border-color: var(--muted); }
-input:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); background: var(--surface); }
-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); background: var(--surface); }
+.invalid:focus { outline-color: var(--bad); }
+button:focus-visible, a:focus-visible, .panel:has(#fbFile:focus-visible) #fbBtn, #scanBox:has(#scanFile:focus-visible) #scanBtn { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.btn { font: 600 0.98rem var(--body); text-transform: none; letter-spacing: 0; border: 1px solid var(--accent); background: var(--accent); color: var(--surface); padding: 9px 18px; border-radius: 9px; cursor: pointer; white-space: nowrap; }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: var(--ctl); font: 600 var(--t3) var(--body); text-transform: none; letter-spacing: 0; text-decoration: none; border: 1px solid var(--accent); background: var(--accent); color: var(--surface); padding: 6px 18px; border-radius: 9px; cursor: pointer; white-space: nowrap; }
 .btn:hover { background: var(--accent-2); border-color: var(--accent-2); }
 .btn.ghost { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
 .btn.ghost:hover { background: var(--accent-soft); border-color: var(--accent); }
-.btn.small { padding: 5px 11px; font-size: 0.88rem; border-radius: 7px; }
+.btn.small { min-height: var(--ctl-s); padding: 4px 11px; font-size: var(--t2); border-radius: 7px; }
 .btn.danger { border-color: transparent; color: var(--bad); background: var(--bad-soft); }
 .btn.danger:hover { border-color: var(--bad); background: var(--bad-soft); }
 .btn.danger.armed { background: var(--bad); border-color: var(--bad); color: var(--surface); }
@@ -108,10 +119,10 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (min-width: 901px) { .figures.three { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 480px) { .figures { grid-template-columns: 1fr; } }
-.fig { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); padding: 18px 20px; display: grid; gap: 4px; align-content: start; min-width: 0; }
-.fig .k { font-family: var(--display); font-size: 0.88rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; }
+.fig { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); padding: 18px 20px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.fig .k { font-family: var(--display); font-size: var(--t2); color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; }
 .fig .v { font-family: var(--display); font-size: clamp(2rem, 3vw, 2.6rem); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 0; line-height: 1.05; overflow-wrap: anywhere; }
-.fig .s { font-size: 0.9rem; color: var(--muted); }
+.fig .s { font-size: var(--t2); color: var(--muted); }
 .fig .v.pos { color: var(--ok); }
 .fig .v.neg, .neg { color: var(--bad); }
 /* la tarjeta protagonista es un cheque: papel de seguridad (roseta de líneas finas) y un talón separado por la línea de corte */
@@ -121,31 +132,33 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .fig.alert .v { color: var(--warn); }
 .fig.click { cursor: pointer; }
 .fig.click:hover { border-color: var(--accent); }
-.fig .btn { justify-self: start; margin-top: 6px; }
-.banner.bad { background: var(--bad-soft); color: var(--bad); font-size: 0.95rem; margin: 0 20px 14px; }
+/* los botones de las cuatro tarjetas quedan a la misma altura aunque el texto ocupe más o menos líneas */
+.fig .btn { align-self: flex-start; margin-top: auto; }
+.fig .s:has(+ .btn:not([hidden])) { margin-bottom: 6px; }
+.banner.bad { background: var(--bad-soft); color: var(--bad); font-size: var(--t3); margin: 0 20px 14px; }
 s.cobrado { color: var(--muted); font-weight: 600; text-decoration-thickness: 2px; text-decoration-color: var(--bad); }
 .sub.neg { color: var(--bad) !important; }
 .fig .s .neg { display: block; font-weight: 600; }
-.llamar { display: inline-block; margin-top: 5px; text-decoration: none; }
+.llamar { margin-top: 5px; }
 a.tel { color: var(--accent); font-weight: 600; white-space: nowrap; }
 
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
-.panel > h2, .panel > .ph { font-family: var(--display); font-size: 1.25rem; font-weight: 700; letter-spacing: .005em; margin: 0; padding: 14px 20px 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-.panel .ph small { font-family: var(--body); font-weight: 500; color: var(--muted); font-size: 0.88rem; letter-spacing: 0; }
+.panel > h2, .panel > .ph { font-family: var(--display); font-size: var(--t4); font-weight: 700; letter-spacing: .005em; margin: 0; padding: 14px 20px 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.panel .ph small, .panel h2 small { font-family: var(--body); font-weight: 500; color: var(--muted); font-size: var(--t2); letter-spacing: 0; }
 .solo-nube { display: none !important; }
 body.nube .solo-nube { display: revert !important; }
 body.nube label.f.solo-nube { display: grid !important; }
 #tVend select[id^="rol-"] { width: auto; min-width: 0; }
 .ventas-search { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 0 20px 14px; }
 .ventas-search input { flex: 1 1 260px; max-width: 420px; }
-.ventas-search small { color: var(--muted); font-size: 0.88rem; }
+.ventas-search small { color: var(--muted); font-size: var(--t2); }
 .panel .body { padding: 8px 20px 20px; }
 .mini { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .mini > div { padding: 12px 20px; display: grid; gap: 2px; min-width: 0; }
 .mini > div + div { border-left: 1px dashed var(--line); }
-.mini .k { font-family: var(--display); font-size: .8rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .07em; }
+.mini .k { font-family: var(--display); font-size: var(--t2); color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .07em; }
 .mini .v { font-family: var(--display); font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; overflow-wrap: anywhere; }
-.mini .s { font-size: .84rem; color: var(--muted); }
+.mini .s { font-size: var(--t2); color: var(--muted); }
 @media (max-width: 820px) { .mini { grid-template-columns: 1fr; } .mini > div { padding: 10px 16px; } .mini > div + div { border-left: 0; border-top: 1px dashed var(--line); } }
 .fb-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 4px 20px 14px; }
 .fb-bar .msg { flex: 1 1 240px; }
@@ -164,13 +177,13 @@ body.nube label.f.solo-nube { display: grid !important; }
 .rank .pos { font-family: var(--display); font-weight: 700; color: var(--muted); text-align: right; }
 .rank li:nth-child(-n+3) .pos { color: var(--ink); }
 .rank .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.rank .val { font-family: var(--display); font-weight: 700; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.rank .val { font-family: var(--display); font-weight: 700; font-size: var(--t4); font-variant-numeric: tabular-nums; }
 .rank .bar { grid-column: 2 / 4; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
 .rank .bar i { display: block; height: 100%; border-radius: 2px; background: var(--accent); }
 
 .tbl-wrap { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; font-size: 0.97rem; }
-th { text-align: left; font-family: var(--display); font-size: 0.84rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; padding: 9px 12px 8px; background: var(--surface-2); white-space: nowrap; }
+table { width: 100%; border-collapse: collapse; font-size: var(--t3); }
+th { text-align: left; font-family: var(--display); font-size: var(--t2); color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; padding: 9px 12px 8px; background: var(--surface-2); white-space: nowrap; }
 td { padding: 13px 12px; border-top: 1px solid var(--line); vertical-align: middle; }
 @media (min-width: 821px) {
   th:first-child, td:first-child { padding-left: 20px; }
@@ -178,25 +191,36 @@ td { padding: 13px 12px; border-top: 1px solid var(--line); vertical-align: midd
   /* la columna de acciones se queda a la vista aunque la tabla necesite desplazarse */
   td.acts { position: sticky; right: 0; background: var(--surface); width: 1%; }
   tbody tr:hover td.acts { background: var(--surface-2); }
-  .acts .row-actions { width: max-content; max-width: 190px; margin-left: auto; }
+  .acts .row-actions { width: max-content; max-width: 300px; margin-left: auto; }
+  #tVentas .acts .row-actions { max-width: 190px; }
+  td.card-title { font-weight: 600; }
   #tVentas td:nth-child(2) { min-width: 170px; }
   td select { min-width: 176px; }
   #tVend select { min-width: 225px; }
   #tVend td:first-child { min-width: 150px; }
   td input[type="email"] { min-width: 190px; }
-  tr.me td { background: var(--accent-soft); }
+  /* con la columna Tipo (página publicada) la tabla de usuarios no cabía: se juntan sus columnas */
+  body.nube table:has(> #tVend) :is(th, td):not(:first-child) { padding-left: 8px; }
+  body.nube table:has(> #tVend) :is(th, td):not(:last-child) { padding-right: 8px; }
+  .vlink { font: inherit; font-weight: 600; color: var(--accent); background: none; border: 0; padding: 0; text-align: left; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+tr.abre, .rank li.abre { cursor: pointer; }
+.rank li.abre:hover { background: var(--surface-2); }
+tr.me td { background: var(--accent-soft); }
   tbody tr.me:hover td { background: var(--accent-soft); }
 }
 tr.more-row td { text-align: center; }
 @media (min-width: 821px) and (max-width: 1150px) {
   nav.tabs button { padding: 7px 9px; }
   .who span { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #tVentas th { white-space: normal; }
+  /* tableta: cabeceras en dos líneas y celdas más juntas, para que la última columna no quede fuera */
+  th { white-space: normal; vertical-align: bottom; }
+  th, td { padding-left: 8px; padding-right: 8px; }
+  th:first-child, td:first-child { padding-left: 16px; }
+  th:last-child, td:last-child { padding-right: 16px; }
+  #prestPanel td .pill { white-space: normal; }
   #tVentas td:nth-child(2) { min-width: 140px; }
+  .acts .row-actions { max-width: 190px; }
   #tVentas .acts .row-actions { max-width: 100px; }
-  #tVentas th, #tVentas td, #tVend th, #tVend td { padding-left: 8px; padding-right: 8px; }
-  #tVentas th:first-child, #tVentas td:first-child, #tVend th:first-child, #tVend td:first-child { padding-left: 16px; }
-  #tVentas th:last-child, #tVentas td:last-child, #tVend th:last-child, #tVend td:last-child { padding-right: 16px; }
   #tVend select { min-width: 165px; }
   #tVend td input[type="email"] { min-width: 165px; }
   #tVend td:first-child { min-width: 130px; }
@@ -204,13 +228,16 @@ tr.more-row td { text-align: center; }
 tbody tr:first-child td { border-top: 0; }
 tbody tr:hover td { background: var(--surface-2); }
 td.r, th.r { text-align: right; }
-td.num, td.r { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
+td.num, td.r { font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* en cada fila pesan el nombre y el dinero; la fecha acompaña */
+td.r { font-weight: 600; }
 /* el total, como en el libro de caja: doble raya */
 tfoot td { font-weight: 700; border-top: 3px double var(--ink); }
-.sub { display: block; font-size: 0.86rem; color: var(--muted); font-weight: 500; }
+.sub { display: block; font-size: var(--t2); color: var(--muted); font-weight: 500; }
 
 /* los estados son sellos de tinta */
-.pill { display: inline-block; font-family: var(--display); font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; line-height: 1.25; padding: 2px 7px 1px; border-radius: 4px; white-space: nowrap; border: 1.5px solid currentColor; background: var(--ok-soft); color: var(--ok); }
+.pill { display: inline-block; font-family: var(--display); font-size: var(--t1); font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; line-height: 1.25; padding: 2px 7px 1px; border-radius: 4px; white-space: nowrap; border: 1.5px solid currentColor; background: var(--ok-soft); color: var(--ok); }
+td.card-title > .pill { display: block; width: fit-content; margin: 3px 0 2px; }
 .pill.warn { background: var(--warn-soft); color: var(--warn); }
 .pill.bad { background: var(--bad-soft); color: var(--bad); }
 .pill.mute { background: transparent; color: var(--muted); }
@@ -220,19 +247,19 @@ tfoot td { font-weight: 700; border-top: 3px double var(--ink); }
 .cheque-fields { display: contents; }
 .cheque-fields[hidden] { display: none !important; }
 .form-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-.msg { font-size: 0.84rem; color: var(--muted); }
+.msg { font-size: var(--t2); color: var(--muted); }
 .msg.err { color: var(--bad); font-weight: 600; }
 
 .chart svg { width: 100%; height: auto; display: block; }
 .chart text { fill: var(--muted); font-family: var(--body); font-size: 11px; font-weight: 500; }
-.chart .bar { fill: var(--accent); opacity: .35; }
+.chart .bar { fill: var(--accent); opacity: .6; }
 .chart .bar.today { opacity: 1; }
 .chart .grid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 4; }
 
-.empty { padding: 32px 20px; text-align: center; color: var(--muted); display: grid; gap: 8px; justify-items: center; font-size: 0.88rem; }
-.empty strong { color: var(--ink); font-family: var(--display); font-size: 1.2rem; font-weight: 700; }
+.empty { padding: 32px 20px; text-align: center; color: var(--muted); display: grid; gap: 8px; justify-items: center; font-size: var(--t2); }
+.empty strong { color: var(--ink); font-family: var(--display); font-size: var(--t4); font-weight: 700; }
 tbody tr:hover td:has(.empty) { background: transparent; }
-.banner { padding: 12px 16px; border-radius: 12px; background: var(--warn-soft); color: var(--warn); font-size: 0.88rem; font-weight: 500; }
+.banner { padding: 12px 16px; border-radius: 12px; background: var(--warn-soft); color: var(--warn); font-size: var(--t2); font-weight: 500; }
 .row-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -250,8 +277,8 @@ tbody tr:hover td:has(.empty) { background: transparent; }
 .scan .txt { flex: 1; min-width: 220px; }
 .scan .txt strong { display: block; }
 .reparto { margin-top: 18px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; display: grid; gap: 12px; }
-.reparto .rh { display: flex; justify-content: space-between; align-items: baseline; gap: 8px 16px; flex-wrap: wrap; font-family: var(--display); font-size: 1.1rem; font-weight: 700; }
-.reparto .rh small { font-family: var(--body); font-weight: 500; color: var(--muted); font-size: .9rem; }
+.reparto .rh { display: flex; justify-content: space-between; align-items: baseline; gap: 8px 16px; flex-wrap: wrap; font-family: var(--display); font-size: var(--t4); font-weight: 700; }
+.reparto .rh small { font-family: var(--body); font-weight: 500; color: var(--muted); font-size: var(--t2); }
 .reparto .rh small.err { color: var(--bad); font-weight: 600; }
 .rrow { display: grid; grid-template-columns: minmax(0, 320px) 140px auto; justify-content: start; gap: 10px 14px; align-items: center; }
 .form-grid .w2 { grid-column: span 2; }
@@ -259,8 +286,14 @@ tbody tr:hover td:has(.empty) { background: transparent; }
 @media (max-width: 480px) { .rrow { grid-template-columns: 1fr 110px; } .rrow .btn { grid-column: 1 / -1; justify-self: start; } }
 /* Teléfono: cada fila de tabla se vuelve una tarjeta con sus etiquetas */
 @media (max-width: 820px) {
+  /* para el dedo: campos de 48 px y botones pequeños de 44 px */
+  :root { --ctl: 48px; --ctl-s: 44px; --top-h: 61px; }
+  html { scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
   body { font-size: 16px; }
-  input, select, textarea { font-size: 16px; padding: 12px; }
+  input, select, textarea { font-size: 16px; }
+  /* el iPhone dibuja la fecha a su manera: se le quita para que mida como los demás campos */
+  input[type="date"] { -webkit-appearance: none; appearance: none; }
+  input::-webkit-date-and-time-value { text-align: left; }
   /* cabecera de una sola fila y pestañas fijas abajo, siempre a la vista */
   header.top { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--surface); }
   header.top .wrap { flex-wrap: nowrap; gap: 8px 12px; padding-block: 8px; }
@@ -271,31 +304,48 @@ tbody tr:hover td:has(.empty) { background: transparent; }
   .who { min-width: 0; }
   .who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 22vw; }
   .who img + span { display: none; }
+  .who { white-space: nowrap; overflow: hidden; padding: 3px; }
+  /* con el aviso «Viendo como…» no cabe todo: se queda el aviso, que es lo que no se puede confundir */
+  .whobox > .pill { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .whobox .btn { flex: none; }
+  header.top:has(#verComoLbl:not([hidden])) .who, header.top:has(#verComoLbl:not([hidden])) .plate + span { display: none; }
   .toolbar label.f { font-size: 0; gap: 0; }
   nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; margin: 0; width: auto; max-width: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px;
     padding: 6px max(6px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px));
     border: 0; border-top: 1px solid var(--line); border-radius: 0; background: var(--surface); overflow: visible; box-shadow: 0 -8px 20px -14px rgba(15, 31, 25, .35); }
-  nav.tabs button { position: relative; min-height: 48px; padding: 4px 2px; font-size: .82rem; border-radius: 9px; white-space: normal; line-height: 1.15; }
+  nav.tabs button { position: relative; min-height: 52px; padding: 6px 1px 4px; font-size: var(--t1); border-radius: 9px; white-space: normal; line-height: 1.15; }
   nav.tabs button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); }
-  nav.tabs .badge { position: absolute; top: 2px; right: 8%; margin: 0; min-width: 1.45em; padding: 0 4px; font-size: .66rem; line-height: 1.45; }
+  nav.tabs .badge { position: absolute; top: 2px; right: 6px; margin: 0; min-width: 1.45em; padding: 0 4px; font-size: .75rem; line-height: 1.35; }
   main { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
   .form-grid .w2 { grid-column: auto; }
   .toolbar { align-items: stretch; }
   .toolbar label.f { flex: 1 1 100%; min-width: 0 !important; }
   .toolbar .grow { display: none; }
-  .seg { width: 100%; flex-wrap: wrap; }
-  .rango { width: 100%; } .rango label { flex: 1 1 140px; } .rango input { flex: 1; min-width: 0; }
-  .seg button { flex: 1; padding: 9px 4px; font-size: .88rem; }
-  .btn { padding: 12px 18px; }
-  .btn.small { padding: 9px 14px; font-size: .92rem; }
+  /* periodos en dos filas parejas: tres y tres, o tres y dos cuando no está «Todo» */
+  .seg { width: 100%; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .seg button { grid-column: span 2; padding: 4px 2px; font-size: var(--t2); }
+  .seg:has(> [data-p="todo"][hidden]) button:nth-last-child(-n+2) { grid-column: span 3; }
+  /* las fechas salen debajo del botón Personalizado que las abre */
+  .rango { order: 1; width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rango label { display: grid; gap: 6px; } .rango input { width: 100%; }
+  .btn.small { padding: 4px 14px; font-size: var(--t3); }
   .form-actions .btn { flex: 1 1 auto; text-align: center; }
   .panel > h2, .panel > .ph { padding: 14px 16px 10px; }
   .panel .body { padding: 8px 16px 16px; }
+  .ventas-search { padding: 0 16px 10px; gap: 4px; } .ventas-search input { flex-basis: 100%; max-width: none; }
+  label.f > input, label.f > select { scroll-margin-top: 28px; }   /* que también se vea la etiqueta del campo que falta */
+  .banner.bad { margin: 0 16px 14px; }
+  .chart text { font-size: 15px; }
+  a.tel { display: inline-flex; align-items: center; min-height: 44px; }
+  .llamar { margin-top: 0; }
+  .vlink { min-height: 44px; }
   .tbl-wrap { overflow: visible; }
   table, tbody, tfoot, tr, td { display: block; width: 100%; }
   thead { display: none; }
   tr { display: flex; flex-direction: column; padding: 14px 16px; border-top: 1px solid var(--line); }
-  td.card-title { order: -1; display: block; text-align: left; font-family: var(--display); font-weight: 700; font-size: 1.25rem; line-height: 1.2; padding: 0 0 6px; }
+  td.card-title { order: -1; display: block; text-align: left; font-family: var(--display); font-weight: 700; font-size: var(--t4); line-height: 1.2; padding: 0 0 6px; }
+  /* en los paneles de Resumen el dinero que importa va justo debajo del cliente */
+  #tDisp td:nth-child(8), #tPend td:nth-child(7), #tPrest td:nth-child(8), #tVendV td:nth-child(5) { order: -1; font-size: 1rem; }
   td.card-title::before { content: none; }
   td.card-title .sub { font-family: var(--body); }
   td.card-title > * { justify-self: start; }
@@ -304,10 +354,10 @@ tbody tr:hover td:has(.empty) { background: transparent; }
   .pill { white-space: normal; }
   tbody tr:first-child { border-top: 0; }
   tfoot tr { background: var(--surface-2); border-top: 3px double var(--ink); }
-  td, tfoot td { display: grid; grid-template-columns: minmax(0, 38%) minmax(0, 1fr); column-gap: 16px; row-gap: 2px; align-items: baseline; padding: 4px 0; border: 0; background: transparent; text-align: right; white-space: normal; }
+  td, tfoot td { display: grid; grid-template-columns: fit-content(50%) minmax(0, 1fr); column-gap: 12px; row-gap: 0; align-items: baseline; padding: 5px 0; border: 0; background: transparent; text-align: right; white-space: normal; }
   td.num, td.r { white-space: normal; }
   tbody tr:hover td { background: transparent; }
-  td::before { content: attr(data-label); grid-column: 1; grid-row: 1 / span 6; text-align: left; color: var(--muted); font-family: var(--display); font-size: .84rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+  td::before { content: attr(data-label); grid-column: 1; grid-row: 1 / span 6; text-align: left; color: var(--muted); font-family: var(--display); font-size: var(--t2); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
   td > * { grid-column: 2; min-width: 0; justify-self: end; }
   td[data-label=""] { display: block; padding-top: 8px; }
   td[data-label=""]::before, td[colspan]::before { content: none; }
@@ -316,6 +366,10 @@ tbody tr:hover td:has(.empty) { background: transparent; }
   .empty { padding: 16px 0; }
   .row-actions .btn { flex: 1 1 auto; }
   .row-actions .btn.danger, .row-actions .btn.ghost { flex: 0 0 auto; }
+  /* ventas: la acción principal ocupa su fila y las demás se reparten la de abajo */
+  #tVentas .row-actions .btn { flex: 1 1 auto; }
+  #tVentas .row-actions .btn:not(.ghost, .danger) { flex-basis: 100%; }
+  #tSaldos .row-actions input { flex: 1 0 100%; }
   td select, td input { min-width: 0; }
   .scan .btn { width: 100%; text-align: center; }
   .rrow { grid-template-columns: minmax(0, 1fr) 120px; }
@@ -331,8 +385,9 @@ tbody tr:hover td:has(.empty) { background: transparent; }
 .login-card > .lwho { margin: 20px 24px 0; }
 .login-card p { margin: 0; color: var(--muted); }
 .login-card form { display: grid; gap: 14px; padding: 20px 24px 26px; }
-.login-card .btn { width: 100%; text-align: center; padding-block: 12px; }
-.login-card .lwho { font-size: .9rem; color: var(--muted); padding: 9px 12px; border-radius: 8px; background: var(--accent-soft); }
+.login-card .btn { width: 100%; min-height: 48px; }
+.login-card .msg:empty { display: none; }
+.login-card .lwho { font-size: var(--t2); color: var(--muted); padding: 9px 12px; border-radius: 8px; background: var(--accent-soft); }
 .login-card #lIntro { color: var(--ink); }
 .onboard { display: grid; gap: 14px; max-width: 520px; }
 .onboard p { margin: 0; color: var(--muted); }
@@ -455,9 +510,17 @@ tbody tr:hover td:has(.empty) { background: transparent; }
       </div>
     </div>
 
+    <div class="panel" id="vendPanel" hidden>
+      <div class="ph"><span id="vendTitle">Ventas del vendedor</span> <small id="vendLbl"></small><button class="btn ghost small" type="button" id="vendCerrar">Cerrar</button></div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Fecha</th><th>Cliente</th><th>Teléfono</th><th class="r">Broker Fee</th><th class="r">Para la compañía</th><th class="r">Ganancia del vendedor</th></tr></thead>
+        <tbody id="tVendV"></tbody>
+      </table></div>
+    </div>
+
     <div class="panel" id="fbPanel" hidden>
       <div class="ph"><span>Publicidad en Facebook <small id="fbLbl">hoy</small></span><label class="btn ghost small" for="fbFile" id="fbBtn">Importar CSV de Facebook</label></div>
-      <input type="file" id="fbFile" accept=".csv,text/csv,text/plain" hidden>
+      <input type="file" id="fbFile" accept=".csv,text/csv,text/plain" class="vh" aria-label="Importar CSV de Facebook">
       <div class="fb-bar" id="fbBar"><span class="msg" id="fbMsg"></span><span id="fbActs"></span></div>
       <div class="mini" id="fbMini">
         <div><span class="k">Gasto en anuncios</span><span class="v" id="fbGasto">—</span><span class="s" id="fbGastoS">&nbsp;</span></div>
@@ -475,12 +538,12 @@ tbody tr:hover td:has(.empty) { background: transparent; }
   <!-- VENTAS -->
   <section data-view="ventas" class="view" hidden>
     <div class="panel">
-      <h2><span>Reportar venta <small id="saleFor" style="font-family:var(--body);font-weight:500;font-size:.82rem;color:var(--muted)"></small></span><button class="btn ghost small" type="button" id="saleToggle" aria-expanded="true" aria-controls="saleForm">Ocultar</button></h2>
+      <h2><span>Reportar venta <small id="saleFor"></small></span><button class="btn ghost small" type="button" id="saleToggle" aria-expanded="true" aria-controls="saleForm">Ocultar</button></h2>
       <form class="body" id="saleForm" novalidate>
         <div class="scan" id="scanBox">
           <div class="txt"><strong>Escanear documento</strong><span class="sub">Toma una foto del documento de la venta o súbela. Se llenan cliente, teléfono, número de deal y vendedores; revisa los datos antes de guardar.</span></div>
           <label class="btn ghost" for="scanFile" id="scanBtn">Tomar o subir foto</label>
-          <input type="file" id="scanFile" accept="image/*" hidden>
+          <input type="file" id="scanFile" accept="image/*" class="vh" aria-label="Tomar o subir foto">
           <span class="msg" id="scanMsg" style="flex-basis:100%"></span>
         </div>
         <div class="form-grid">
@@ -504,7 +567,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
         <div class="form-actions" style="margin-top:16px">
           <button class="btn" type="submit" id="sSubmit">Enviar venta</button>
           <button class="btn ghost" type="button" id="sCancel" hidden>Cancelar edición</button>
-          <span class="msg" id="sMsg"></span>
+          <span class="msg" id="sMsg" role="status"></span>
         </div>
       </form>
     </div>
@@ -561,7 +624,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
         <div class="form-actions" style="margin-top:14px">
           <button class="btn" type="submit" id="gSubmit">Registrar pago</button>
           <button class="btn ghost" type="button" id="gTodo">Usar todo lo disponible</button>
-          <span class="msg" id="gMsg"></span>
+          <span class="msg" id="gMsg" role="status"></span>
         </div>
       </form>
     </div>
@@ -602,7 +665,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
           <label class="f" id="aPlanWrap">Plan<select id="aPlan"></select></label>
           <div class="form-actions"><button class="btn" type="submit" id="aSubmit">Crear usuario</button></div>
         </div>
-        <div style="margin-top:10px"><span class="msg solo-nube" id="aRolNota"></span> <span class="msg" id="aMsg"></span></div>
+        <div style="margin-top:10px"><span class="msg solo-nube" id="aRolNota"></span> <span class="msg" id="aMsg" role="status"></span></div>
       </form>
     </div>
     <div class="panel">
@@ -630,8 +693,8 @@ tbody tr:hover td:has(.empty) { background: transparent; }
         <label class="f">Nombre<input type="text" id="pNombre" autocomplete="name" required></label>
         <label class="f" id="pCorreoWrap">Tu correo (el que le diste al administrador)<input type="email" id="pCorreo" inputmode="email" autocomplete="email"></label>
         <label class="f" id="pTelWrap">Tu teléfono<input type="tel" id="pTel" inputmode="tel" autocomplete="tel"></label>
-        <div><span class="k" style="font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em">Mi plan</span><div id="pPlan" style="margin-top:4px"></div></div>
-        <div class="form-actions"><button class="btn" type="submit" id="pSubmit">Guardar perfil</button><span class="msg" id="pMsg"></span></div>
+        <div><span class="f-tit">Mi plan</span><div id="pPlan" style="margin-top:4px"></div></div>
+        <div class="form-actions"><button class="btn" type="submit" id="pSubmit">Guardar perfil</button><span class="msg" id="pMsg" role="status"></span></div>
       </form>
     </div>
   </section>
@@ -761,12 +824,11 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     renderCheques();
     renderEquipo();
     renderPerfil();
-    renderPagos();
-    labelTables();
+    renderPagos();   // termina con labelTables(), que etiqueta todas las tablas
   }
   // etiqueta cada celda con su encabezado, para la vista de teléfono
   // en teléfono, una celda de cada fila hace de título de la tarjeta y las celdas vacías ("—") no se muestran
-  const TITLE_COL = { tPend: 0, tDisp: 0, tPrest: 0, tPorVend: 0, tVentas: 1, tListos: 2, tEspera: 2, tHist: 2, tSaldos: 0, tPagos: 1, tFb: 0, tVend: 0, tAnt: 0 };
+  const TITLE_COL = { tPend: 0, tDisp: 0, tPrest: 0, tPorVend: 0, tVendV: 1, tVentas: 1, tListos: 2, tEspera: 2, tHist: 2, tSaldos: 0, tPagos: 1, tFb: 0, tVend: 0, tAnt: 0 };
   function labelTables() {
     document.querySelectorAll('table').forEach(t => {
       const hs = [...t.querySelectorAll('thead th')].map(h => h.textContent);
@@ -986,8 +1048,9 @@ tbody tr:hover td:has(.empty) { background: transparent; }
   const alTocarTarjeta = (k, cambiar) => $('fig' + k[0].toUpperCase() + k.slice(1)).addEventListener('click', () => {
     if ($(k + 'Btn').hidden) return;
     cambiar(); render();
-    if (!$(k + 'Panel').hidden) $(k + 'Panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    if (!$(k + 'Panel').hidden) $(k + 'Panel').scrollIntoView({ behavior: suave(), block: 'nearest' });
   });
+  const suave = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
   let dispOpen = false;
   function renderDisp(vid) {
     const todos = vid ? repartoCobros(vid).filter(x => x.total > 0) : [];
@@ -1073,6 +1136,35 @@ tbody tr:hover td:has(.empty) { background: transparent; }
   }
   alTocarTarjeta('prest', () => { prestSel = !prestOpen; });
 
+  // ventas aprobadas de un vendedor en el periodo, con lo que cada una le dejó a la compañía (solo administrador).
+  // Suman lo mismo que su fila en "Ganancias del equipo": la compañía solo cuenta las ventas en las que es el primer vendedor.
+  let vendSel = '';
+  const abrirVend = (vid) => {
+    vendSel = vendSel === vid ? '' : vid; delete lim.vendv; render();
+    if (vendSel) $('vendPanel').scrollIntoView({ behavior: suave(), block: 'nearest' });
+  };
+  $('vendCerrar').addEventListener('click', () => { vendSel = ''; render(); });
+  function renderVendVentas(range, pw) {
+    const v = state.isAdmin && vendSel ? profileById(vendSel) : null;
+    $('vendPanel').hidden = !v;
+    if (!v) return;
+    const list = partsOf(v.id).filter(s => okSale(s) && inRange(s, range)).sort((a, b) => b.fecha.localeCompare(a.fecha) || (Number(b.creado) || 0) - (Number(a.creado) || 0));
+    const suyas = list.filter(s => cuentaPara(s, v.id)), l = limited('vendv', list, 15, 6);
+    $('vendTitle').textContent = `Ventas de ${v.nombre || 'vendedor'}`;
+    $('vendLbl').textContent = `${pw} · ${suyas.length} ${suyas.length === 1 ? 'venta' : 'ventas'}${enOtras(list.length - suyas.length)} · ${money(sum(suyas, brutaCia))} para la compañía · ${money(sum(list, gan))} para el vendedor`;
+    $('tVendV').replaceChildren(...(list.length ? [...l.rows.map(s => {
+      const suya = cuentaPara(s, v.id);
+      return el('tr', {}, [
+        el('td', { class: 'num', text: fmtDate(s.fecha) }),
+        el('td', {}, [s.cliente || 'Sin nombre', s.deal ? el('span', { class: 'sub', text: `Deal ${s.deal}` }) : null]),
+        el('td', {}, telLink(s)),
+        el('td', { class: 'r', text: s.gananciaBruta ? money(s.gananciaBruta) : '—' }),
+        el('td', { class: 'r' }, suya ? el('strong', { text: money(brutaCia(s)) }) : el('span', { class: 'sub', text: `Se le cuenta a ${vendName(s.reparto[0].vendedorId)}` })),
+        el('td', { class: 'r' }, [money(gan(s)), s.reparto.length > 1 ? el('span', { class: 'sub', text: 'Venta compartida' }) : null])
+      ]);
+    }), l.more].filter(Boolean) : [emptyRow(6, 'Sin ventas aprobadas en este periodo', 'Elige otro periodo arriba para ver más ventas.')]));
+  }
+
   function renderResumen() {
     const range = periodRange(); const pw = periodWord();
     const mine = allVentas().filter(inScope);
@@ -1157,7 +1249,8 @@ tbody tr:hover td:has(.empty) { background: transparent; }
         const { v, n, g, m, pos } = r;
         tv += n; tg += g; tm += m;
         const pl = planOf(v.id);
-        return el('tr', mine1(r) ? { class: 'me' } : {}, [el('td', {}, [`${pos}. ${v.nombre || 'Sin nombre'}${v.id === meId() ? ' (tú)' : ''}`, el('span', { class: 'sub', text: pl ? `${PLANES[pl]} · ${money(tarifaOf(v.id))} por venta` : 'Sin plan asignado' })]), el('td', { class: 'r', text: String(n) }), el('td', { class: 'r', text: money(g) }), mCell(money(m))]);
+        const abre = state.isAdmin ? { class: 'abre' + (vendSel === v.id ? ' me' : ''), onclick: () => abrirVend(v.id) } : mine1(r) ? { class: 'me' } : {};
+        return el('tr', abre, [el('td', {}, [`${pos}. `, state.isAdmin ? el('button', { class: 'vlink', type: 'button', text: v.nombre || 'Sin nombre', 'aria-expanded': String(vendSel === v.id), 'aria-controls': 'vendPanel' }) : `${v.nombre || 'Sin nombre'}${v.id === meId() ? ' (tú)' : ''}`, el('span', { class: 'sub', text: pl ? `${PLANES[pl]} · ${money(tarifaOf(v.id))} por venta` : 'Sin plan asignado' })]), el('td', { class: 'r', text: String(n) }), el('td', { class: 'r', text: money(g) }), mCell(money(m))]);
       }));
       tf.replaceChildren(vends.length > 1 ? el('tr', {}, [el('td', { text: 'Total' }), el('td', { class: 'r', text: String(tv) }), el('td', { class: 'r', text: money(tg) }), el('td', hideM ? { class: 'r', hidden: '' } : { class: 'r', text: money(tm) })]) : '');
     }
@@ -1169,7 +1262,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     const rankList = (id, key, fmt) => {
       const rows = rk.slice().sort((a, b) => b[key] - a[key] || (a.v.nombre || '').localeCompare(b.v.nombre || ''));
       const max = Math.max(0, ...rows.map(r => r[key]));
-      $(id).replaceChildren(...(rows.length ? rows.map((r, i) => el('li', r.v.id === meId() ? { class: 'me' } : {}, [
+      $(id).replaceChildren(...(rows.length ? rows.map((r, i) => el('li', state.isAdmin ? { class: 'abre' + (vendSel === r.v.id ? ' me' : ''), onclick: () => abrirVend(r.v.id) } : r.v.id === meId() ? { class: 'me' } : {}, [
         el('span', { class: 'pos', text: String(i + 1) }),
         el('span', { class: 'nm', text: (r.v.nombre || 'Sin nombre') + (r.v.id === meId() ? ' (tú)' : '') }),
         el('span', { class: 'val', text: fmt(r[key]) }),
@@ -1181,6 +1274,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     // la tabla detallada queda para el administrador; el vendedor ya ve los dos rankings
     $('teamPanel').hidden = !state.isAdmin; $('teamCols').classList.toggle('solo', !state.isAdmin);
 
+    renderVendVentas(range, pw);
     renderChart(mine);
     renderFb(range, pw);
   }
@@ -1627,6 +1721,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
         ]))
       ]);
     }));
+    labelTables();
   }
 
   let payOpen = null, payVal = '', payErr = '';
@@ -1684,6 +1779,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
       el('td', { class: 'r', text: money(g.monto) }),
       el('td', { class: 'acts' }, state.isAdmin ? el('div', { class: 'row-actions' }, armedDelete('Borrar', () => db.doc('pagos/' + g.id).delete())) : null)
     ])) : [state.periodL !== 'todo' ? emptyRow(5, 'No hay pagos en estas fechas', 'Elige otro periodo arriba, o «Todo» para verlos todos.') : emptyRow(5, 'Aún no hay pagos registrados', state.isAdmin ? 'Registra arriba cada pago que le hagas a un vendedor.' : 'Aquí verás cada pago que te haga el administrador.')]));
+    labelTables();   // esta lista también se redibuja sola (al añadir un pago): sin esto las tarjetas del celular pierden sus etiquetas
   }
 
   function renderPerfil() {
@@ -1703,7 +1799,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     if (p) {
       const mias = partsOf(meId());
       const pend = sum(mias.filter(waiting), ganEsp) + sum(mias.filter(s => okSale(s) && s.metodo === 'cheque' && chqEst(s) === 'pendiente'), gan);
-      $('pPlan').append(el('span', { class: 'sub', style: 'margin-top:8px;font-size:.9rem', text: `Disponible para cobrar: ${money(disponibleDe(meId()))} · Ya te pagaron: ${money(pagadoA(meId()))} · Pendiente: ${money(pend)}` }));
+      $('pPlan').append(el('span', { class: 'sub', style: 'margin-top:8px', text: `Disponible para cobrar: ${money(disponibleDe(meId()))} · Ya te pagaron: ${money(pagadoA(meId()))} · Pendiente: ${money(pend)}` }));
     }
   }
 
@@ -1774,7 +1870,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     renderReparto();
     $('sSubmit').textContent = 'Guardar cambios'; $('sCancel').hidden = false; syncSaleForm();
     formMsg('sMsg', `Editando la venta de ${s.cliente || 'cliente sin nombre'}. Cambia lo que necesites y guarda.`);
-    $('saleForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('saleForm').scrollIntoView({ behavior: suave(), block: 'start' });
   }
   $('sCancel').addEventListener('click', () => { resetSaleForm(); formMsg('sMsg', ''); });
   $('saleForm').addEventListener('submit', async (e) => {
@@ -1940,6 +2036,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     $('lSubmit').hidden = !listo; $('lAdmin').hidden = c !== 'admin';   // un vendedor no ve la opción de administrador
     $('lSubmit').textContent = c === 'pending' ? 'Vendedor · enviar de nuevo' : c === 'new' ? 'Vendedor · pedir acceso' : c === 'admin' ? 'Entrar como vendedor' : 'Entrar';
     $('lAdmin').textContent = 'Entrar como administrador';
+    $('lSubmit').classList.toggle('ghost', c === 'admin');   // un solo botón principal: al administrador se le destaca el suyo
     // el administrador puede entrar como vendedor para ver lo que ve cualquiera de ellos
     $('lComoWrap').hidden = c !== 'admin';
     if (c === 'admin') {
@@ -1982,7 +2079,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     if (!state.realAdmin) return formMsg('lMsg', state.nube ? 'Esta cuenta de Google no es la del administrador.' : 'Esta cuenta de Claude no es la del administrador. Solo la cuenta dueña de la página puede entrar como administrador.', true);
     state.isAdmin = true; state.verComo = ''; state.entered = true; formMsg('lMsg', ''); window.scrollTo(0, 0); render();
   });
-  $('logoutBtn').addEventListener('click', () => { state.entered = false; prestSel = null; state.loginTry = ''; state.verComo = ''; state.isAdmin = state.realAdmin; formMsg('lMsg', ''); resetSaleForm(); formMsg('sMsg', ''); render(); window.scrollTo(0, 0); });
+  $('logoutBtn').addEventListener('click', () => { state.entered = false; prestSel = null; vendSel = ''; state.loginTry = ''; state.verComo = ''; state.isAdmin = state.realAdmin; formMsg('lMsg', ''); resetSaleForm(); formMsg('sMsg', ''); render(); window.scrollTo(0, 0); });
 
   // ---------- datos ----------
   const clean = (d) => ({ id: d.id, ...d.data() });
