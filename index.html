@@ -116,6 +116,10 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .fig.hl .s { border-top: 1px dashed var(--hero-cut); padding-top: 8px; margin-top: 6px; }
 .fig.hl .k, .fig.hl .v, .fig.hl .s { color: var(--hero-fg); }
 .fig.alert .v { color: var(--warn); }
+.fig.click { cursor: pointer; }
+.fig.click:hover { border-color: var(--accent); }
+.fig .btn { justify-self: start; margin-top: 6px; }
+a.tel { color: var(--accent); font-weight: 600; white-space: nowrap; }
 
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
 .panel > h2, .panel > .ph { font-family: var(--display); font-size: 1.25rem; font-weight: 700; letter-spacing: .005em; margin: 0; padding: 14px 20px 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
@@ -381,8 +385,16 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     <div class="figures">
       <div class="fig hl"><span class="k" id="kGan">Ganancia de hoy</span><span class="v" id="vGan">—</span><span class="s" id="sGan">&nbsp;</span></div>
       <div class="fig"><span class="k">Disponible para cobrar</span><span class="v pos" id="vDisp">—</span><span class="s" id="sDisp">&nbsp;</span></div>
-      <div class="fig" id="figPrest" hidden><span class="k" id="kPrest">Dinero prestado</span><span class="v" id="vPrest">—</span><span class="s" id="sPrest">&nbsp;</span></div>
+      <div class="fig" id="figPrest" hidden><span class="k" id="kPrest">Dinero prestado</span><span class="v" id="vPrest">—</span><span class="s" id="sPrest">&nbsp;</span><button class="btn ghost small" type="button" id="prestBtn" aria-controls="prestPanel" aria-expanded="false" hidden>Ver detalles</button></div>
       <div class="fig alert"><span class="k">Pendiente · cheques en espera</span><span class="v" id="vPend">—</span><span class="s" id="sPend">&nbsp;</span></div>
+    </div>
+
+    <div class="panel" id="prestPanel" hidden>
+      <div class="ph"><span>Negocios con préstamo interno por pagar</span> <small id="prestLbl"></small></div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Cliente</th><th>Teléfono</th><th>Número de deal</th><th>Fecha</th><th class="r">Broker Fee</th><th class="r">Préstamo</th><th>Estado</th></tr></thead>
+        <tbody id="tPrest"></tbody>
+      </table></div>
     </div>
 
     <div class="cols even">
@@ -708,7 +720,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
   }
   // etiqueta cada celda con su encabezado, para la vista de teléfono
   // en teléfono, una celda de cada fila hace de título de la tarjeta y las celdas vacías ("—") no se muestran
-  const TITLE_COL = { tPorVend: 0, tProxChq: 1, tVentas: 1, tListos: 2, tEspera: 2, tHist: 2, tSaldos: 0, tPagos: 1, tFb: 0, tVend: 0, tAnt: 0 };
+  const TITLE_COL = { tPrest: 0, tPorVend: 0, tProxChq: 1, tVentas: 1, tListos: 2, tEspera: 2, tHist: 2, tSaldos: 0, tPagos: 1, tFb: 0, tVend: 0, tAnt: 0 };
   function labelTables() {
     document.querySelectorAll('table').forEach(t => {
       const hs = [...t.querySelectorAll('thead th')].map(h => h.textContent);
@@ -894,6 +906,34 @@ tbody tr:hover td:has(.empty) { background: transparent; }
   const isPend = (s) => s.metodo === 'cheque' && estadoDe(s) !== 'rechazada' && chqEst(s) === 'pendiente';
   const readyCheques = () => allSales().filter(s => isPend(s) && involves(s) && chqDate(s) <= today());
 
+  // detalle de los préstamos internos por pagar del vendedor, con el teléfono del cliente para poder llamarlo
+  let prestOpen = false;
+  function renderPrest(list) {
+    if (!list.length) prestOpen = false;
+    const b = $('prestBtn');
+    b.hidden = !list.length; b.textContent = prestOpen ? 'Ocultar detalles' : 'Ver detalles'; b.setAttribute('aria-expanded', String(prestOpen));
+    $('figPrest').classList.toggle('click', !!list.length);
+    $('prestPanel').hidden = !prestOpen;
+    $('prestLbl').textContent = `${list.length} ${list.length === 1 ? 'negocio' : 'negocios'} · ${money(sum(list, s => Number(s.prestamoInterno)))}`;
+    $('tPrest').replaceChildren(...list.map(s => {
+      const tel = String(s.telefono || '').replace(/[^\d+]/g, '');
+      return el('tr', {}, [
+        el('td', {}, [s.cliente || 'Sin nombre', s.nota ? el('span', { class: 'sub', text: s.nota }) : null]),
+        el('td', {}, tel ? el('a', { class: 'tel', href: 'tel:' + tel, text: s.telefono, 'aria-label': `Llamar a ${s.cliente || 'cliente'}: ${s.telefono}` }) : '—'),
+        el('td', { text: s.deal ? String(s.deal) : '—' }),
+        el('td', { class: 'num', text: fmtDate(s.fecha) }),
+        el('td', { class: 'r', text: s.gananciaBruta ? money(s.gananciaBruta) : '—' }),
+        el('td', { class: 'r', text: money(s.prestamoInterno) }),
+        el('td', {}, el('span', { class: 'pill warn', text: waiting(s) ? 'Venta por aprobar' : chqEst(s) === 'cobrado' ? 'Cheque disponible' : 'Cheque en espera' }))
+      ]);
+    }));
+  }
+  $('figPrest').addEventListener('click', () => {
+    if ($('prestBtn').hidden) return;
+    prestOpen = !prestOpen; render();
+    if (prestOpen) $('prestPanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+
   function renderResumen() {
     const range = periodRange(); const pw = periodWord();
     const mine = allVentas().filter(inScope);
@@ -927,7 +967,9 @@ tbody tr:hover td:has(.empty) { background: transparent; }
       $('kPrest').textContent = 'Préstamo interno por pagar';
       $('vPrest').textContent = money(sum(deben, s => Number(s.prestamoInterno)));
       $('sPrest').textContent = deben.length ? deben.slice(0, 3).map(s => `${s.cliente || 'Sin nombre'} ${money(s.prestamoInterno)}`).join(' · ') + (deben.length > 3 ? ` · y ${deben.length - 3} más` : '') : 'No debes préstamos internos';
+      renderPrest(deben);
     }
+    if (state.isAdmin) renderPrest([]);
     const porAprobar = mine.filter(waiting);
     const esperaChq = mine.filter(s => okSale(s) && s.metodo === 'cheque' && chqEst(s) === 'pendiente');
     const vPorAprobar = sum(porAprobar, ganEsp), vEsperaChq = sum(esperaChq, gan);
