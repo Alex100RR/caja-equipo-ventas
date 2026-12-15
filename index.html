@@ -387,9 +387,17 @@ tbody tr:hover td:has(.empty) { background: transparent; }
   <section data-view="resumen" class="view">
     <div class="figures">
       <div class="fig hl"><span class="k" id="kGan">Ganancia de hoy</span><span class="v" id="vGan">—</span><span class="s" id="sGan">&nbsp;</span></div>
-      <div class="fig"><span class="k">Disponible para cobrar</span><span class="v pos" id="vDisp">—</span><span class="s" id="sDisp">&nbsp;</span></div>
+      <div class="fig" id="figDisp"><span class="k">Disponible para cobrar</span><span class="v pos" id="vDisp">—</span><span class="s" id="sDisp">&nbsp;</span><button class="btn ghost small" type="button" id="dispBtn" aria-controls="dispPanel" aria-expanded="false" hidden>Ver detalles</button></div>
       <div class="fig" id="figPrest" hidden><span class="k" id="kPrest">Dinero prestado</span><span class="v" id="vPrest">—</span><span class="s" id="sPrest">&nbsp;</span><button class="btn ghost small" type="button" id="prestBtn" aria-controls="prestPanel" aria-expanded="false" hidden>Ver detalles</button></div>
-      <div class="fig alert"><span class="k">Pendiente · cheques en espera</span><span class="v" id="vPend">—</span><span class="s" id="sPend">&nbsp;</span></div>
+      <div class="fig alert" id="figPend"><span class="k">Pendiente · cheques en espera</span><span class="v" id="vPend">—</span><span class="s" id="sPend">&nbsp;</span><button class="btn ghost small" type="button" id="pendBtn" aria-controls="pendPanel" aria-expanded="false" hidden>Ver detalles</button></div>
+    </div>
+
+    <div class="panel" id="dispPanel" hidden>
+      <div class="ph"><span>Negocios disponibles para cobrar</span> <small id="dispLbl"></small></div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Cliente</th><th>Teléfono</th><th>Número de deal</th><th>Fecha</th><th>Cheque disponible</th><th class="r">Broker Fee</th><th class="r" id="thDispG">Tu ganancia</th><th class="r">Por cobrar</th></tr></thead>
+        <tbody id="tDisp"></tbody>
+      </table></div>
     </div>
 
     <div class="panel" id="prestPanel" hidden>
@@ -398,6 +406,14 @@ tbody tr:hover td:has(.empty) { background: transparent; }
       <div class="tbl-wrap"><table>
         <thead><tr><th>Cliente</th><th>Teléfono</th><th>Número de deal</th><th>Fecha</th><th>Límite de pago</th><th class="r">Broker Fee</th><th class="r">Préstamo</th><th>Estado</th></tr></thead>
         <tbody id="tPrest"></tbody>
+      </table></div>
+    </div>
+
+    <div class="panel" id="pendPanel" hidden>
+      <div class="ph"><span>Negocios con cheque pendiente</span> <small id="pendLbl"></small></div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Cliente</th><th>Teléfono</th><th>Número de deal</th><th>Fecha</th><th>Vendedores</th><th class="r">Broker Fee</th><th class="r" id="thPendG">Tu ganancia</th><th>Estado</th></tr></thead>
+        <tbody id="tPend"></tbody>
       </table></div>
     </div>
 
@@ -724,7 +740,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
   }
   // etiqueta cada celda con su encabezado, para la vista de teléfono
   // en teléfono, una celda de cada fila hace de título de la tarjeta y las celdas vacías ("—") no se muestran
-  const TITLE_COL = { tPrest: 0, tPorVend: 0, tProxChq: 1, tVentas: 1, tListos: 2, tEspera: 2, tHist: 2, tSaldos: 0, tPagos: 1, tFb: 0, tVend: 0, tAnt: 0 };
+  const TITLE_COL = { tPend: 0, tDisp: 0, tPrest: 0, tPorVend: 0, tProxChq: 1, tVentas: 1, tListos: 2, tEspera: 2, tHist: 2, tSaldos: 0, tPagos: 1, tFb: 0, tVend: 0, tAnt: 0 };
   function labelTables() {
     document.querySelectorAll('table').forEach(t => {
       const hs = [...t.querySelectorAll('thead th')].map(h => h.textContent);
@@ -910,6 +926,77 @@ tbody tr:hover td:has(.empty) { background: transparent; }
   const isPend = (s) => s.metodo === 'cheque' && estadoDe(s) !== 'rechazada' && chqEst(s) === 'pendiente';
   const readyCheques = () => allSales().filter(s => isPend(s) && involves(s) && chqDate(s) <= today());
 
+  // teléfono del cliente: en el celular, al tocarlo se abre la llamada
+  const telLink = (s) => {
+    const tel = String(s.telefono || '').replace(/[^\d+]/g, '');
+    return tel ? el('a', { class: 'tel', href: 'tel:' + tel, text: s.telefono, 'aria-label': `Llamar a ${s.cliente || 'cliente'}: ${s.telefono}` }) : '—';
+  };
+
+  // Negocios que componen lo disponible para cobrar de un vendedor. Los pagos no dicen a qué venta corresponden:
+  // se aplican a los cheques disponibles más antiguos primero, y lo que falta por cubrir suma justo lo disponible.
+  const dispDesde = (s) => (state.chq[s.id] || {}).fecha || s.chequeFecha || s.fecha;
+  const porCobrar = (vid) => {
+    let pagado = pagadoA(vid);
+    return partsOf(vid).filter(cobrable).sort((a, b) => dispDesde(a).localeCompare(dispDesde(b)) || a.fecha.localeCompare(b.fecha)).map(s => {
+      const usa = Math.min(Math.max(pagado, 0), gan(s)); pagado -= usa;
+      return { s, total: gan(s), falta: Math.round((gan(s) - usa) * 100) / 100 };
+    }).filter(x => x.falta > 0);
+  };
+  // tarjeta de Resumen que abre su lista de negocios
+  const tarjetaLista = (k, hay, abierta) => {
+    const b = $(k + 'Btn'), f = $('fig' + k[0].toUpperCase() + k.slice(1));
+    b.hidden = !hay; b.textContent = abierta ? 'Ocultar detalles' : 'Ver detalles'; b.setAttribute('aria-expanded', String(abierta));
+    f.classList.toggle('click', hay); $(k + 'Panel').hidden = !abierta;
+  };
+  const alTocarTarjeta = (k, cambiar) => $('fig' + k[0].toUpperCase() + k.slice(1)).addEventListener('click', () => {
+    if ($(k + 'Btn').hidden) return;
+    cambiar(); render();
+    if (!$(k + 'Panel').hidden) $(k + 'Panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+  let dispOpen = false;
+  function renderDisp(vid) {
+    const list = vid ? porCobrar(vid) : [];
+    if (!list.length) dispOpen = false;
+    tarjetaLista('disp', !!list.length, dispOpen);
+    $('thDispG').textContent = vid === meId() ? 'Tu ganancia' : 'Su ganancia';
+    $('dispLbl').textContent = `${list.length} ${list.length === 1 ? 'negocio' : 'negocios'} · ${money(sum(list, x => x.falta))}`;
+    $('tDisp').replaceChildren(...list.map(({ s, total, falta }) => el('tr', {}, [
+      el('td', {}, [s.cliente || 'Sin nombre', s.nota ? el('span', { class: 'sub', text: s.nota }) : null]),
+      el('td', {}, telLink(s)),
+      el('td', { text: s.deal ? String(s.deal) : '—' }),
+      el('td', { class: 'num', text: fmtDate(s.fecha) }),
+      el('td', { class: 'num', text: fmtDate(dispDesde(s)) }),
+      el('td', { class: 'r', text: s.gananciaBruta ? money(s.gananciaBruta) : '—' }),
+      el('td', { class: 'r' }, [money(total), s.reparto.length > 1 ? el('span', { class: 'sub', text: 'Venta compartida' }) : null]),
+      el('td', { class: 'r' }, [el('strong', { text: money(falta) }), falta < total ? el('span', { class: 'sub', text: `Ya cobrado ${money(total - falta)}` }) : null])
+    ])));
+  }
+  alTocarTarjeta('disp', () => { dispOpen = !dispOpen; });
+
+  // negocios por aprobar o con el cheque en espera: los mismos que suma la tarjeta de pendientes.
+  // Cada parte es de un vendedor; si se mira a todo el equipo, las partes de una venta se juntan en una fila.
+  let pendOpen = false;
+  function renderPend(partes) {
+    const por = new Map();
+    partes.forEach(s => { const x = por.get(s.id) || { s, g: 0 }; x.g += waiting(s) ? ganEsp(s) : gan(s); por.set(s.id, x); });
+    const list = [...por.values()].sort((a, b) => a.s.fecha.localeCompare(b.s.fecha));   // primero los más antiguos
+    if (!list.length) pendOpen = false;
+    tarjetaLista('pend', !!list.length, pendOpen);
+    $('thPendG').textContent = !scopeVend() ? 'Ganancia vendedores' : scopeVend() === meId() ? 'Tu ganancia' : 'Su ganancia';
+    $('pendLbl').textContent = `${list.length} ${list.length === 1 ? 'negocio' : 'negocios'} · ${money(sum(list, x => x.g))}`;
+    $('tPend').replaceChildren(...list.map(({ s, g }) => el('tr', {}, [
+      el('td', {}, [s.cliente || 'Sin nombre', s.nota ? el('span', { class: 'sub', text: s.nota }) : null]),
+      el('td', {}, telLink(s)),
+      el('td', { text: s.deal ? String(s.deal) : '—' }),
+      el('td', { class: 'num', text: fmtDate(s.fecha) }),
+      el('td', { text: names(s) }),
+      el('td', { class: 'r', text: s.gananciaBruta ? money(s.gananciaBruta) : '—' }),
+      el('td', { class: 'r' }, el('strong', { text: money(g) })),
+      el('td', {}, [el('span', { class: 'pill warn', text: waiting(s) ? 'Por aprobar' : 'Cheque en espera' }), debePrestamo(s) ? el('span', { class: 'sub', text: `Préstamo interno ${money(s.prestamoInterno)} por pagar` }) : null])
+    ])));
+  }
+  alTocarTarjeta('pend', () => { pendOpen = !pendOpen; });
+
   // detalle de los préstamos internos por pagar del vendedor, con el teléfono del cliente para poder llamarlo
   // el préstamo interno se paga dentro de los 30 días desde que se registró la venta; pasado ese plazo el vendedor no cobra el cheque hasta que se pague
   const PLAZO_PRESTAMO = 30;
@@ -926,17 +1013,13 @@ tbody tr:hover td:has(.empty) { background: transparent; }
       ? `Pasaron más de ${PLAZO_PRESTAMO} días y ${venc[0].cliente || 'el cliente'} no ha pagado su préstamo interno de ${money(venc[0].prestamoInterno)}. No vas a poder cobrar ese cheque a menos que llames al cliente y pague el préstamo.`
       : `Pasaron más de ${PLAZO_PRESTAMO} días y ${venc.length} préstamos internos siguen sin pagarse: ${venc.map(s => `${s.cliente || 'Sin nombre'} (${money(s.prestamoInterno)})`).join(', ')}. No vas a poder cobrar esos cheques a menos que llames a los clientes y paguen los préstamos.`;
     if (venc.length) $('sPrest').append(el('span', { class: 'neg', text: uno ? `1 con más de ${PLAZO_PRESTAMO} días` : `${venc.length} con más de ${PLAZO_PRESTAMO} días` }));
-    const b = $('prestBtn');
-    b.hidden = !list.length; b.textContent = prestOpen ? 'Ocultar detalles' : 'Ver detalles'; b.setAttribute('aria-expanded', String(prestOpen));
-    $('figPrest').classList.toggle('click', !!list.length);
-    $('prestPanel').hidden = !prestOpen;
+    tarjetaLista('prest', !!list.length, prestOpen);
     $('prestLbl').textContent = `${list.length} ${list.length === 1 ? 'negocio' : 'negocios'} · ${money(sum(list, s => Number(s.prestamoInterno)))}`;
     $('tPrest').replaceChildren(...list.map(s => {
-      const tel = String(s.telefono || '').replace(/[^\d+]/g, '');
       const lim = limitePrest(s), quedan = diffDays(lim, today()), v = prestVencido(s), ds = (n) => n === 1 ? '1 día' : `${n} días`;
       return el('tr', {}, [
         el('td', {}, [s.cliente || 'Sin nombre', s.nota ? el('span', { class: 'sub', text: s.nota }) : null]),
-        el('td', {}, tel ? el('a', { class: 'tel', href: 'tel:' + tel, text: s.telefono, 'aria-label': `Llamar a ${s.cliente || 'cliente'}: ${s.telefono}` }) : '—'),
+        el('td', {}, telLink(s)),
         el('td', { text: s.deal ? String(s.deal) : '—' }),
         el('td', { class: 'num', text: fmtDate(s.fecha) }),
         el('td', { class: 'num' }, [fmtDate(lim), el('span', { class: 'sub' + (v ? ' neg' : ''), text: v ? `Venció hace ${ds(-quedan)}` : quedan ? `Quedan ${ds(quedan)}`.replace('Quedan 1 ', 'Queda 1 ') : 'Vence hoy' })]),
@@ -946,11 +1029,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
       ]);
     }));
   }
-  $('figPrest').addEventListener('click', () => {
-    if ($('prestBtn').hidden) return;
-    prestSel = !prestOpen; render();
-    if (prestOpen) $('prestPanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  });
+  alTocarTarjeta('prest', () => { prestSel = !prestOpen; });
 
   function renderResumen() {
     const range = periodRange(); const pw = periodWord();
@@ -1002,6 +1081,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
       $('vDisp').textContent = money(mia); $('vDisp').className = 'v ' + (mia < 0 ? 'neg' : 'pos');
       $('sDisp').textContent = `${conChq.length} de ${nOkP} ${nOkP === 1 ? 'venta' : 'ventas'} con cheque disponible · el equipo tiene ${money(disponibleDe(''))} por cobrar`;
     }
+    renderDisp(scopeVend()); renderPend([...porAprobar, ...esperaChq]);
     $('vPend').textContent = money(vPorAprobar + vEsperaChq);
     $('sPend').textContent = (vPorAprobar + vEsperaChq) ? `${money(vPorAprobar)} por aprobar · ${money(vEsperaChq)} con cheque en espera` + (listos.length ? ` · ${listos.length} ${listos.length === 1 ? 'cheque' : 'cheques'} por declarar` : '') : 'Nada pendiente';
 
