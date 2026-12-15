@@ -766,8 +766,8 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     f.replaceChildren(el('option', { value: '', text: 'Todo el equipo' }), ...sorted.map(v => el('option', { value: v.id, text: v.nombre || 'Sin nombre' })));
     f.value = sorted.some(v => v.id === cur) ? cur : '';
     if (f.value !== cur) state.vend = '';
-    $('saleFor').textContent = !state.isAdmin && tarifaOf(meId()) != null ? `Tu tope por venta: ${money(tarifaOf(meId()))}` : '';
     ensureDraft();
+    renderTope();
     fillAdd();
   }
 
@@ -1288,7 +1288,14 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     const base = Math.floor(lim * 100 / n) / 100;
     draft.forEach((d, i) => { d.monto = i ? base : Math.round((lim - base * (n - 1)) * 100) / 100; });
   }
+  // tope del vendedor junto al título: cambia según el Broker Fee que se va escribiendo
+  function renderTope() {
+    const b = brutaVal();
+    $('saleFor').textContent = state.isAdmin || tarifaOf(meId()) == null ? ''
+      : `Tu tope por venta: ${money(draft.length ? saleCap() : capFor(meId(), b))}${b > 0 ? ` con un Broker Fee de ${money(b)}` : ''}`;
+  }
   function repartoResumen() {
+    renderTope();
     const b = brutaVal(), t = draftSum(), r = $('rResumen'), err = repartoErr();
     r.className = err ? 'err' : '';
     r.textContent = !draft.length ? 'Añade al menos un vendedor' : err || (b > 0 ? `Repartido ${money(t)}${state.isAdmin ? ` de ${money(b)} · ganancia bruta de la compañía ${money(b - t)}` : ''}` : `Repartido ${money(t)} · falta el Broker Fee`);
