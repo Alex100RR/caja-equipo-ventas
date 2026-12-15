@@ -1148,30 +1148,34 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     if (opts.some(v => v.id === cur)) a.value = cur;
     $('rAddBtn').disabled = !opts.length;
   }
-  // el tope es por venta, no por vendedor: lo marcan el plan del vendedor principal (el primero) y la ganancia bruta, y se reparte entre todos
-  const saleCap = () => draft.length ? capFor(draft[0].vid, brutaVal()) : 0;
+  // lo que se reparte es por venta, no por vendedor: lo marcan el plan del vendedor principal (el primero) y el Broker Fee.
+  // Las partes de todos tienen que sumar exactamente esa cifra: ni más ni menos.
+  const saleCap = () => { if (!draft.length) return 0; const b = brutaVal(), c = capFor(draft[0].vid, b); return b > 0 ? Math.min(c, b) : c; };
+  const repartoErr = () => {
+    const t = draftSum(), cap = saleCap(), dif = Math.round((t - cap) * 100) / 100;
+    if (!draft.length || !dif) return '';
+    return `Las partes suman ${money(t)} y deben sumar ${money(cap)}: ${dif > 0 ? 'sobran' : 'faltan'} ${money(Math.abs(dif))}`;
+  };
   function equalSplit() {
     const n = draft.length; if (!n) return;
-    const b = brutaVal(), lim = b > 0 ? Math.min(saleCap(), b) : saleCap();
+    const lim = saleCap();
     const base = Math.floor(lim * 100 / n) / 100;
     draft.forEach((d, i) => { d.monto = i ? base : Math.round((lim - base * (n - 1)) * 100) / 100; });
   }
   function repartoResumen() {
-    const b = brutaVal(), t = draftSum(); const r = $('rResumen');
-    const overCap = draft.length && t > saleCap() + 0.005;
-    const over = overCap || (b > 0 && t > b + 0.005);
-    r.className = over ? 'err' : '';
-    r.textContent = !draft.length ? 'Añade al menos un vendedor' : overCap ? `Repartido ${money(t)}: supera el máximo de ${money(saleCap())} por venta` : b > 0 ? (over ? `Repartido ${money(t)}: supera el Broker Fee por ${money(t - b)}` : `Repartido ${money(t)} de ${money(b)} · queda ${money(b - t)}`) : `Repartido ${money(t)} · falta el Broker Fee`;
+    const b = brutaVal(), t = draftSum(), r = $('rResumen'), err = repartoErr();
+    r.className = err ? 'err' : '';
+    r.textContent = !draft.length ? 'Añade al menos un vendedor' : err || (b > 0 ? `Repartido ${money(t)} de ${money(b)} · queda ${money(b - t)}` : `Repartido ${money(t)} · falta el Broker Fee`);
+    $('rRows').querySelectorAll('input').forEach(x => x.classList.toggle('invalid', !!err));
   }
   function renderReparto() {
     $('rRows').replaceChildren(...draft.map((d, i) => {
       const cap = saleCap();
-      const inp = el('input', { type: 'number', min: '0', max: String(cap), step: '0.01', inputmode: 'decimal', value: d.monto, id: 'rep-' + d.vid, 'aria-label': 'Parte de ' + vendName(d.vid) });
+      const inp = el('input', { type: 'number', min: '0', step: '0.01', inputmode: 'decimal', value: d.monto, id: 'rep-' + d.vid, 'aria-label': 'Parte de ' + vendName(d.vid) });
       inp.addEventListener('input', () => { d.monto = Number(inp.value) || 0; repartoResumen(); });
-      inp.addEventListener('change', () => { if (d.monto > cap) { d.monto = cap; inp.value = cap; formMsg('sMsg', `El máximo a repartir en esta venta es ${money(cap)}.`, true); repartoResumen(); } });
       const fixed = !state.isAdmin && d.vid === meId();
       return el('div', { class: 'rrow' }, [
-        el('div', { class: 'nm' }, [vendName(d.vid) + (d.vid === meId() ? ' (tú)' : ''), el('span', { class: 'sub', text: i ? (PLANES[planOf(d.vid)] || 'Sin plan') : `${PLANES[planOf(d.vid)] || 'Sin plan'} · máximo a repartir ${money(cap)}` })]),
+        el('div', { class: 'nm' }, [vendName(d.vid) + (d.vid === meId() ? ' (tú)' : ''), el('span', { class: 'sub', text: i ? (PLANES[planOf(d.vid)] || 'Sin plan') : `${PLANES[planOf(d.vid)] || 'Sin plan'} · a repartir ${money(cap)}` })]),
         inp,
         fixed ? el('span') : el('button', { class: 'btn danger small', type: 'button', text: 'Quitar', onclick: () => { draft = draft.filter(x => x !== d); equalSplit(); renderReparto(); } })
       ]);
@@ -1189,6 +1193,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     draft = draft.filter(d => planOf(d.vid) && profileById(d.vid));
     let changed = draft.length !== before;
     if (!state.isAdmin && meId() && myProfile() && planOf(meId()) && !draft.some(d => d.vid === meId())) { draft.unshift({ vid: meId(), monto: capFor(meId(), brutaVal()) }); changed = true; }
+    if (!editing && draft.length && saleCap() !== capVisto) { equalSplit(); changed = true; }   // cambió la tarifa o el plan
     if (changed || $('rRows').childElementCount !== draft.length) renderReparto();
   }
   $('rAddBtn').addEventListener('click', () => { if (addSeller($('rAdd').value)) renderReparto(); });
@@ -1594,9 +1599,11 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     if (!state.isAdmin && !draft.some(d => d.vid === meId())) return formMsg('sMsg', 'Debes participar en la venta que reportas.', true);
     for (const d of draft) {
       if (!(d.monto > 0)) return formMsg('sMsg', `Pon cuánto le toca a ${vendName(d.vid)}, o quítalo de la venta.`, true);
-      if (draftSum() > saleCap() + 0.005) return formMsg('sMsg', `El reparto (${money(draftSum())}) supera el máximo de ${money(saleCap())} que se reparte en esta venta.`, true);
     }
-    if (draftSum() > bruta + 0.005) return formMsg('sMsg', `El reparto (${money(draftSum())}) supera el Broker Fee (${money(bruta)}).`, true);
+    // una venta ya aprobada conserva su reparto si solo se corrigen otros datos (cliente, teléfono, nota…)
+    const intacta = editing && estadoDe(editing) === 'aprobada' && Number(editing.gananciaBruta) === bruta && editing.reparto.length === draft.length
+      && draft.every((d, i) => editing.reparto[i].vendedorId === d.vid && Number(editing.reparto[i].monto) === d.monto);
+    if (repartoErr() && !intacta) return formMsg('sMsg', repartoErr() + '. Corrige el reparto para guardar la venta.', true);
     const reparto = draft.map(d => ({ vendedorId: d.vid, monto: d.monto }));
     // toda venta se paga con cheque: queda pendiente hasta que el administrador declare si se pagó
     const doc = { fecha, cliente, telefono: $('sTel').value.trim(), deal: $('sDeal').value.trim(), gananciaBruta: bruta, reparto, metodo: 'cheque', chequeFecha: fecha, monto: draftSum(), prestamoDealer: pTipo === 'dealer' ? pMonto : 0, prestamoInterno: pTipo === 'interno' ? pMonto : 0, nota: $('sNota').value.trim(), creado: Date.now(), registradoPor: state.uid };
