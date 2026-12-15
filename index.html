@@ -485,11 +485,11 @@ tbody tr:hover td:has(.empty) { background: transparent; }
         </div>
         <div class="form-grid">
           <label class="f">Fecha<input type="date" id="sFecha" required></label>
-          <label class="f">Nombre del cliente<input type="text" id="sCliente" autocomplete="off"></label>
-          <label class="f">Teléfono del cliente (opcional)<input type="tel" id="sTel" inputmode="tel" autocomplete="off"></label>
-          <label class="f">Número de deal (opcional)<input type="text" id="sDeal" autocomplete="off"></label>
-          <label class="f">Broker Fee ($, máximo 5,000)<input type="number" id="sBruta" min="0" max="5000" step="0.01" inputmode="decimal" placeholder="0.00"></label>
-          <label class="f">Préstamo<select id="sPTipo"><option value="">Sin préstamo</option><option value="dealer">Préstamo del dealer</option><option value="interno">Préstamo interno</option></select></label>
+          <label class="f">Nombre del cliente<input type="text" id="sCliente" autocomplete="off" required></label>
+          <label class="f">Teléfono del cliente<input type="tel" id="sTel" inputmode="tel" autocomplete="off" required></label>
+          <label class="f">Número de deal<input type="text" id="sDeal" autocomplete="off" required></label>
+          <label class="f">Broker Fee ($, máximo 5,000)<input type="number" id="sBruta" min="0" max="5000" step="0.01" inputmode="decimal" placeholder="0.00" required></label>
+          <label class="f">Préstamo<select id="sPTipo" required><option value="" disabled selected>Elige una opción</option><option value="no">Sin préstamo</option><option value="dealer">Préstamo del dealer</option><option value="interno">Préstamo interno</option></select></label>
           <label class="f" id="sPMontoWrap" hidden>Monto del préstamo ($)<input type="number" id="sPMonto" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></label>
           <label class="f wide">Nota (opcional)<input type="text" id="sNota" autocomplete="off"></label>
         </div>
@@ -1388,7 +1388,9 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     if (draft.length && cap !== capVisto) { equalSplit(); renderReparto(); } else repartoResumen();
     capVisto = cap;
   });
-  $('sPTipo').addEventListener('change', () => { $('sPMontoWrap').hidden = !$('sPTipo').value; if ($('sPTipo').value) $('sPMonto').focus(); });
+  // hay que elegir una opción; «Sin préstamo» también cuenta como respuesta
+  const prestTipo = () => { const v = $('sPTipo').value; return v === 'no' ? '' : v; };
+  $('sPTipo').addEventListener('change', () => { $('sPMontoWrap').hidden = !prestTipo(); if (prestTipo()) $('sPMonto').focus(); });
 
   // ---------- escanear documento ----------
   let sample = null;
@@ -1767,7 +1769,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     $('sFecha').value = s.fecha || today(); $('sCliente').value = s.cliente || ''; $('sTel').value = s.telefono || ''; $('sDeal').value = s.deal || '';
     $('sBruta').value = s.gananciaBruta || ''; $('sNota').value = s.nota || '';
     const pi = Number(s.prestamoInterno) || 0, pd = Number(s.prestamoDealer) || 0;
-    $('sPTipo').value = pi > 0 ? 'interno' : pd > 0 ? 'dealer' : ''; $('sPMonto').value = pi || pd || ''; $('sPMontoWrap').hidden = !$('sPTipo').value;
+    $('sPTipo').value = pi > 0 ? 'interno' : pd > 0 ? 'dealer' : 'no'; $('sPMonto').value = pi || pd || ''; $('sPMontoWrap').hidden = !prestTipo();
     draft = s.reparto.map(r => ({ vid: r.vendedorId, monto: Number(r.monto) || 0 }));
     renderReparto();
     $('sSubmit').textContent = 'Guardar cambios'; $('sCancel').hidden = false; syncSaleForm();
@@ -1780,12 +1782,13 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     if (!db || !state.uid) return formMsg('sMsg', 'Entra con tu cuenta de claude.ai para reportar ventas.', true);
     if (!state.isAdmin && !myProfile()) return formMsg('sMsg', 'Primero crea tu perfil en la pestaña Mi perfil.', true);
     if (!state.isAdmin && !planOf(meId())) return formMsg('sMsg', 'Tu perfil aún no está activo. Pide al administrador que lo active.', true);
-    const fecha = $('sFecha').value;
-    if (!fecha) return fieldErr('sFecha', 'Pon la fecha de la venta.');
-    const cliente = $('sCliente').value.trim();
-    if (!cliente) return fieldErr('sCliente', 'Pon el nombre del cliente.');
+    // todos los datos de la venta son obligatorios (menos la nota): se marcan en rojo todos los que falten
+    const faltan = [['sFecha', 'la fecha'], ['sCliente', 'el nombre del cliente'], ['sTel', 'el teléfono del cliente'], ['sDeal', 'el número de deal'], ['sBruta', 'el Broker Fee'], ['sPTipo', 'si hubo préstamo']].filter(([id]) => !String($(id).value).trim());
+    if (faltan.length) { [...faltan].reverse().forEach(([id]) => fieldErr(id, '')); return formMsg('sMsg', `Falta: ${faltan.map(([, t]) => t).join(', ')}.`, true); }
+    const fecha = $('sFecha').value, cliente = $('sCliente').value.trim();
+    if ($('sTel').value.replace(/\D/g, '').length < 10) return fieldErr('sTel', 'Escribe el teléfono completo del cliente, con sus 10 dígitos.');
     const bruta = brutaVal();
-    const pTipo = $('sPTipo').value, pMonto = pTipo ? Math.max(0, Number($('sPMonto').value) || 0) : 0;
+    const pTipo = prestTipo(), pMonto = pTipo ? Math.max(0, Number($('sPMonto').value) || 0) : 0;
     if (pTipo && !pMonto) return fieldErr('sPMonto', 'Escribe el monto del préstamo o elige «Sin préstamo».');
     if (!(bruta > 0)) return fieldErr('sBruta', 'Escribe el Broker Fee de la venta.');
     if (bruta > 5000) return fieldErr('sBruta', 'El Broker Fee de una venta no puede pasar de $5,000.');

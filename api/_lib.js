@@ -127,6 +127,9 @@ export async function puedeEscribir(user, ctx, op, path, data) {
     if (op !== 'update' || data.reparto !== undefined) {
       if (!Array.isArray(data.reparto) || !data.reparto.some(r => r && r.vendedorId === ctx.meId)) return 'debes participar en la venta que reportas';
     }
+    for (const [k, t] of [['fecha', 'la fecha'], ['cliente', 'el nombre del cliente'], ['telefono', 'el teléfono del cliente'], ['deal', 'el número de deal'], ['gananciaBruta', 'el Broker Fee']]) {
+      if ((op !== 'update' || data[k] !== undefined) && !String(data[k] ?? '').trim()) return 'falta ' + t;
+    }
     if (data.gananciaBruta !== undefined && !(Number(data.gananciaBruta) > 0 && Number(data.gananciaBruta) <= 5000)) return 'el Broker Fee debe estar entre $0 y $5,000';
     return '';
   }
