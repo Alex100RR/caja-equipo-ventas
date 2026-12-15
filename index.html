@@ -458,14 +458,6 @@ tbody tr:hover td:has(.empty) { background: transparent; }
         <tfoot id="tFbFoot"></tfoot>
       </table></div>
     </div>
-
-    <div class="panel">
-      <div class="ph">Cheques en espera <small>los más antiguos primero</small></div>
-      <div class="tbl-wrap"><table>
-        <thead><tr><th>Venta del</th><th>Cliente / Deal</th><th>Vendedor</th><th class="r">Monto</th><th>Estado</th></tr></thead>
-        <tbody id="tProxChq"></tbody>
-      </table></div>
-    </div>
   </section>
 
   <!-- VENTAS -->
@@ -740,7 +732,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
   }
   // etiqueta cada celda con su encabezado, para la vista de teléfono
   // en teléfono, una celda de cada fila hace de título de la tarjeta y las celdas vacías ("—") no se muestran
-  const TITLE_COL = { tPend: 0, tDisp: 0, tPrest: 0, tPorVend: 0, tProxChq: 1, tVentas: 1, tListos: 2, tEspera: 2, tHist: 2, tSaldos: 0, tPagos: 1, tFb: 0, tVend: 0, tAnt: 0 };
+  const TITLE_COL = { tPend: 0, tDisp: 0, tPrest: 0, tPorVend: 0, tVentas: 1, tListos: 2, tEspera: 2, tHist: 2, tSaldos: 0, tPagos: 1, tFb: 0, tVend: 0, tAnt: 0 };
   function labelTables() {
     document.querySelectorAll('table').forEach(t => {
       const hs = [...t.querySelectorAll('thead th')].map(h => h.textContent);
@@ -1141,19 +1133,6 @@ tbody tr:hover td:has(.empty) { background: transparent; }
 
     renderChart(mine);
     renderFb(range, pw);
-
-    const t = today();
-    const prox = allSales().filter(involves).filter(isPend).sort((a, b) => chqDate(a).localeCompare(chqDate(b))).slice(0, 6);
-    $('tProxChq').replaceChildren(...(prox.length ? prox.map(s => {
-      const f = chqDate(s); const d = diffDays(f, t);
-      return el('tr', {}, [
-        el('td', { class: 'num', text: fmtDate(f) }),
-        el('td', {}, [s.cliente || '—', el('span', { class: 'sub', text: s.deal ? 'Deal ' + s.deal : '' })]),
-        el('td', { text: names(s) }),
-        el('td', { class: 'r', text: money(s.monto) }),
-        el('td', {}, el('span', { class: 'pill ' + (d <= 3 ? 'warn' : 'mute'), text: d <= 0 ? (okSale(s) ? 'Cheque en espera' : 'Por aprobar') : d === 1 ? 'Mañana' : `En ${d} días` }))
-      ]);
-    }) : [emptyRow(5, 'No hay cheques en espera', 'Cada venta reportada aparece aquí hasta que el administrador declare su cheque disponible para cobrar.')]));
   }
 
   function renderChart(mine) {
