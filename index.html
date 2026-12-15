@@ -367,7 +367,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
       <button role="tab" data-tab="equipo" aria-selected="false" id="tabEquipo" hidden>Equipo<span class="badge" id="eqBadge" hidden>0</span></button>
       <button role="tab" data-tab="perfil" aria-selected="false">Mi perfil</button>
     </nav>
-    <div class="whobox"><div class="who" id="who"></div><button class="btn ghost small" type="button" id="logoutBtn">Salir</button></div>
+    <div class="whobox"><span class="pill warn" id="verComoLbl" hidden></span><div class="who" id="who"></div><button class="btn ghost small" type="button" id="logoutBtn">Salir</button></div>
   </div>
 </header>
 
@@ -693,6 +693,9 @@ tbody tr:hover td:has(.empty) { background: transparent; }
   // verComo: el administrador entró con el botón Vendedor y mira la vista de ese vendedor
   const meId = () => { if (state.verComo) return state.verComo; const l = state.uid && state.profiles.find(p => p.cuenta === state.uid); return l ? l.id : state.uid; };
   const isLinked = () => meId() !== state.uid;
+  // bajo qué cuenta se guardan las ventas que se reportan: la propia o, si el administrador entró como un vendedor, la de ese vendedor
+  const cuentaVentas = () => state.verComo ? (profileById(state.verComo) || {}).cuenta || state.verComo : state.uid;
+  const esMia = (s) => s.owner === cuentaVentas() || !!state.verComo && s.owner === state.verComo;
   const myProfile = () => profileById(meId());
   const estadoDe = (s) => (state.aprob[s.id] || {}).estado || 'pendiente';
   // cancelada: el administrador declaró que ese cheque o esa venta no se dio; deja de contar
@@ -1240,8 +1243,8 @@ tbody tr:hover td:has(.empty) { background: transparent; }
         el('td', { class: 'acts' }, el('div', { class: 'row-actions' }, [
           state.isAdmin && !okSale(s) && !cancelada(s) ? el('button', { class: 'btn small', type: 'button', text: 'Aprobar', onclick: () => decide(s, 'aprobada') }) : null,
           state.isAdmin && waiting(s) ? el('button', { class: 'btn danger small', type: 'button', text: 'Rechazar', onclick: () => decide(s, 'rechazada') }) : null,
-          state.isAdmin || (s.owner === state.uid && !okSale(s)) ? el('button', { class: 'btn ghost small', type: 'button', text: 'Editar', onclick: () => startEdit(s) }) : null,
-          state.isAdmin || (s.owner === state.uid && !okSale(s)) ? armedDelete('Borrar', async () => {
+          state.isAdmin || (esMia(s) && !okSale(s)) ? el('button', { class: 'btn ghost small', type: 'button', text: 'Editar', onclick: () => startEdit(s) }) : null,
+          state.isAdmin || (esMia(s) && !okSale(s)) ? armedDelete('Borrar', async () => {
             // una venta que viene de un lote del historial no tiene documento propio: se marca como borrada
             if (s.soloLote || s.enLote) await db.doc(`${ventasPath(s.owner)}/${s.id}`).set({ borrada: true });
             else await db.doc(`${ventasPath(s.owner)}/${s.id}`).delete();
@@ -1780,7 +1783,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     const reparto = draft.map(d => ({ vendedorId: d.vid, monto: d.monto }));
     // toda venta se paga con cheque: queda pendiente hasta que el administrador declare si se pagó
     const doc = { fecha, cliente, telefono: $('sTel').value.trim(), deal: $('sDeal').value.trim(), gananciaBruta: bruta, reparto, metodo: 'cheque', chequeFecha: fecha, monto: draftSum(), prestamoDealer: pTipo === 'dealer' ? pMonto : 0, prestamoInterno: pTipo === 'interno' ? pMonto : 0, nota: $('sNota').value.trim(), creado: Date.now(), registradoPor: state.uid };
-    const owner = state.isAdmin ? reparto[0].vendedorId : state.uid;
+    const owner = state.isAdmin ? reparto[0].vendedorId : cuentaVentas();
     $('sSubmit').disabled = true; formMsg('sMsg', 'Guardando…');
     try {
       if (editing) {
@@ -1895,6 +1898,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     if (state.entered && !dentro) state.entered = false;
     const inApp = state.entered;
     $('loginView').hidden = inApp; $('appTop').hidden = !inApp; $('appMain').hidden = !inApp;
+    $('verComoLbl').hidden = !state.verComo; $('verComoLbl').textContent = state.verComo ? 'Viendo como ' + vendName(state.verComo) : '';
     if (inApp) return;
     const p = myProfile();
     const pideCorreo = c === 'new' || c === 'pending';
@@ -1904,16 +1908,17 @@ tbody tr:hover td:has(.empty) { background: transparent; }
       blocked: state.loginBlock,
       loading: state.slow ? 'Los datos tardan en cargar. Revisa tu conexión; esta pantalla se actualiza sola.' : 'Cargando…',
       admin: 'Elige cómo quieres entrar.',
-      linked: 'Elige cómo quieres entrar.',
-      direct: 'Elige cómo quieres entrar.',
+      linked: `Hola, ${p && p.nombre || 'vendedor'}. Entra a tu perfil de vendedor.`,
+      direct: `Hola, ${p && p.nombre || 'vendedor'}. Entra a tu perfil de vendedor.`,
       pending: `Tu solicitud está enviada${p && p.correo ? ' con ' + p.correo : ''}. Falta que el administrador confirme tu cuenta; esta pantalla se abre sola cuando lo haga.`,
       new: 'Escribe el correo con el que el administrador creó tu usuario.',
       inactive: 'Tu usuario ya no está activo. Habla con el administrador del equipo.'
     })[c];
     $('lCorreoWrap').hidden = !pideCorreo;
     const listo = dentro || c === 'new' || c === 'pending';
-    $('lSubmit').hidden = !listo; $('lAdmin').hidden = !listo;
-    $('lSubmit').textContent = c === 'pending' ? 'Vendedor · enviar de nuevo' : c === 'new' ? 'Vendedor · pedir acceso' : 'Vendedor';
+    $('lSubmit').hidden = !listo; $('lAdmin').hidden = c !== 'admin';   // un vendedor no ve la opción de administrador
+    $('lSubmit').textContent = c === 'pending' ? 'Vendedor · enviar de nuevo' : c === 'new' ? 'Vendedor · pedir acceso' : c === 'admin' ? 'Entrar como vendedor' : 'Entrar';
+    $('lAdmin').textContent = 'Entrar como administrador';
     // el administrador puede entrar como vendedor para ver lo que ve cualquiera de ellos
     $('lComoWrap').hidden = c !== 'admin';
     if (c === 'admin') {
