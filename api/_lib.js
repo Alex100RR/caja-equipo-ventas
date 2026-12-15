@@ -95,6 +95,7 @@ export function visible(user, ctx, path, data) {
   if (!ctx.member) return null;
   const seg = path.split('/');
   if (seg[0] === 'fbads') return null;
+  if (seg[0] === 'cargos') return ctx.mine.has(seg[1]) ? data : null;   // cada quien ve solo la publicidad que le cobran a él
   if (seg[0] === 'pagos') return ctx.mine.has(data.vendedorId) ? data : null;
   if (seg[0] === 'vendedores' && seg.length === 2) {
     if (ctx.mine.has(seg[1])) return data;

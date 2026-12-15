@@ -647,6 +647,8 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
   .figures:has(> #figRent:not([hidden])) { grid-template-areas: "disp gan prest pend" "rep gan rent rent"; } .figures:has(> #figRent:not([hidden])) > #aReportar { align-self: end; }
   body:has(#tabEquipo:not([hidden])) .figures { grid-template-columns: 1.35fr 1fr 1fr 1fr; grid-template-areas: "gan disp prest pend"; }
 }
+#figDisp .v { white-space: nowrap; }
+@media (min-width: 1000px) { body:has(#tabEquipo[hidden]) #figDisp .v.larga { font-size: clamp(2.6rem, 4.4vw, 3.5rem); } }
 </style>
 
 <!-- logo: la placa. Se dibuja aquí una vez y se usa en la entrada y en la cabecera -->
@@ -1017,7 +1019,7 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
 
   // ---------- estado ----------
   const state = {
-    uid: null, isAdmin: false, profiles: [], planes: {}, tarifas: { ...DEFAULT_TARIFAS },
+    uid: null, isAdmin: false, profiles: [], cargos: {}, planes: {}, tarifas: { ...DEFAULT_TARIFAS },
     ventasPorVend: {}, aprob: {}, chq: {}, pagos: [], fb: {}, fbApi: [], fbE: null, vend: '', period: 'hoy', periodL: 'todo', rango: ['', ''], tab: 'resumen', ready: false,
     entered: false, realAdmin: false, verComo: '', loaded: false, slow: false, loginBlock: '', loginTry: '', meName: ''
   };
@@ -1062,7 +1064,10 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
   const cobrable = (s) => okSale(s) && (s.metodo !== 'cheque' || chqEst(s) === 'cobrado') && !debePrestamo(s);
   const pagadoA = (vid) => sum(state.pagos.filter(g => !vid || g.vendedorId === vid), g => g.monto);
   const cobradoDe = (vid) => sum(allVentas().filter(s => (!vid || s.vendedorId === vid) && cobrable(s)), gan);
-  const disponibleDe = (vid) => cobradoDe(vid) - pagadoA(vid);
+  // publicidad que paga el vendedor (plan «paga su publicidad»): la calcula el servidor por día y se resta de lo disponible
+  const cargoDe = (vid, range) => Math.round(sum(Object.entries((state.cargos[vid] || {}).dias || {}).filter(([d]) => !range || (d >= range[0] && d <= range[1])), x => x[1]) * 100) / 100;
+  const cargosDe = (vid) => vid ? cargoDe(vid) : sum(Object.keys(state.cargos), v => cargoDe(v));
+  const disponibleDe = (vid) => Math.round((cobradoDe(vid) - pagadoA(vid) - cargosDe(vid)) * 100) / 100;
   const ganEsp = (s) => Number(s.ganancia) || 0;
   const ventasPath = (vid) => `vendedores/${vid}/ventas`;
 
@@ -1381,7 +1386,7 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
   // se aplican a los cheques disponibles más antiguos primero, y lo que falta por cubrir suma justo lo disponible.
   const dispDesde = (s) => (state.chq[s.id] || {}).fecha || s.chequeFecha || s.fecha;
   const repartoCobros = (vid) => {
-    let pagado = pagadoA(vid);
+    let pagado = pagadoA(vid) + cargosDe(vid);   // la publicidad cubre ventas igual que un pago
     return partsOf(vid).filter(cobrable).sort((a, b) => dispDesde(a).localeCompare(dispDesde(b)) || a.fecha.localeCompare(b.fecha)).map(s => {
       const usa = Math.min(Math.max(pagado, 0), gan(s)); pagado -= usa;
       return { s, total: gan(s), falta: Math.round((gan(s) - usa) * 100) / 100 };
@@ -1405,10 +1410,11 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
     // primero lo que falta por cobrar; debajo, lo ya cobrado (tachado), lo más reciente arriba y por tramos
     const faltan = todos.filter(x => x.falta > 0), cobrados = todos.filter(x => !x.falta).reverse();
     const lc = limited('cobrados', cobrados, 10, 8), list = [...faltan, ...lc.rows];
+    const pub = vid ? cargoDe(vid) : 0;
     if (!list.length) dispOpen = false;
     tarjetaLista('disp', !!list.length, dispOpen);
     $('thDispG').textContent = vid === meId() ? 'Tu ganancia' : 'Su ganancia';
-    $('dispLbl').textContent = `${faltan.length} por cobrar · ${money(sum(faltan, x => x.falta))}${cobrados.length ? ` · ${cobrados.length} ya ${cobrados.length === 1 ? 'cobrado' : 'cobrados'}` : ''}`;
+    $('dispLbl').textContent = `${faltan.length} por cobrar · ${money(sum(faltan, x => x.falta))}${cobrados.length ? ` · ${cobrados.length} ya ${cobrados.length === 1 ? 'cobrado' : 'cobrados'}` : ''}${pub ? ` · ya descontados ${money(pub)} de publicidad` : ''}`;
     $('tDisp').replaceChildren(...[...list.map(({ s, total, falta }) => el('tr', {}, [
       el('td', {}, [s.cliente || 'Sin nombre', s.nota ? el('span', { class: 'sub', text: s.nota }) : null]),
       el('td', {}, telLink(s)),
@@ -1418,7 +1424,7 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
       el('td', { class: 'r', text: s.gananciaBruta ? money(s.gananciaBruta) : '—' }),
       el('td', { class: 'r' }, [money(total), s.reparto.length > 1 ? el('span', { class: 'sub', text: 'Venta compartida' }) : null]),
       el('td', { class: 'r' }, [falta < total ? el('s', { class: 'cobrado', text: money(total) }) : null, falta && falta < total ? ' ' : null, falta ? el('strong', { text: money(falta) }) : null,
-        falta < total ? el('span', { class: 'sub', text: falta ? `Ya cobrado ${money(total - falta)}` : 'Cobrado' }) : null])
+        falta < total ? el('span', { class: 'sub', text: falta ? `${pub ? 'Ya cobrado o descontado' : 'Ya cobrado'} ${money(total - falta)}` : pub ? 'Cobrado o descontado' : 'Cobrado' }) : null])
     ])), lc.more].filter(Boolean));
   }
   alTocarTarjeta('disp', () => { dispOpen = !dispOpen; });
@@ -1529,8 +1535,20 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
     if (d.viejo && !rent.pidioGasto) { rent.pidioGasto = true; try { await fetch('/api/facebook'); } catch (e) { return; } if (rent.clave === clave) pedirRent(clave, [a, b]); }
   }
   function renderRent(range, pw) {
-    const va = state.nube && !state.isAdmin && planOf(meId()) === 'sin_publicidad';
-    if (!va) { $('figRent').hidden = true; rent.clave = ''; rent.dato = null; return; }
+    const pl = state.nube && !state.isAdmin ? planOf(meId()) : '', c = pl === 'con_publicidad' && state.cargos[meId()];
+    if (pl !== 'sin_publicidad') {
+      rent.clave = ''; rent.dato = null;
+      // el que paga su publicidad ve su costo, que ya está restado de lo disponible para cobrar
+      const f = $('figRent'); f.hidden = !c; if (!c) return;
+      f.classList.remove('gana', 'pierde'); $('dRent').hidden = true;
+      const v = cargoDe(meId(), range);
+      $('kRent').textContent = `Tu costo de publicidad ${pw}`;
+      $('vRent').textContent = money(v ? -v : 0);
+      $('sRent').textContent = `Ya descontado de tu disponible para cobrar. En total van ${money(cargoDe(meId()))} desde el ${fmtDate(c.desde)}`;
+      // se pide una lectura nueva del gasto al entrar; el servidor decide si hace falta
+      if (!rent.pidioGasto) { rent.pidioGasto = true; fetch('/api/facebook').catch(() => {}); }
+      return;
+    }
     // se vuelve a pedir si cambia el periodo, el vendedor, sus ventas o el equipo, y cada diez minutos
     const suyas = allSales().filter(s => okSale(s) && cuentaPara(s, meId()) && inRange(s, range));
     const clave = [meId(), ...range, suyas.length, sum(suyas, brutaCia), state.profiles.filter(v => !v.baja && planOf(v.id)).length, Math.floor(Date.now() / 600e3)].join('|');
@@ -1587,7 +1605,8 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
     const vPorAprobar = sum(porAprobar, ganEsp), vEsperaChq = sum(esperaChq, gan);
     const dispV = disponibleDe(scopeVend());
     $('vDisp').textContent = money(dispV); $('vDisp').className = 'v ' + (dispV < 0 ? 'neg' : 'pos');
-    $('sDisp').textContent = (dispV < 0 ? `Se pagó ${money(-dispV)} de más · ` : '') + `Ya pagado: ${money(pagadoA(scopeVend()))} · ganancia total ${money(sum(mine, gan))}`;
+    const pubV = scopeVend() ? cargoDe(scopeVend()) : 0;
+    $('sDisp').textContent = (dispV < 0 ? (pubV ? 'La publicidad supera lo que había por cobrar · ' : `Se pagó ${money(-dispV)} de más · `) : '') + (pubV ? `Publicidad ya descontada: ${money(pubV)} · ` : '') + `Ya pagado: ${money(pagadoA(scopeVend()))} · ganancia total ${money(sum(mine, gan))}`;
     if (state.isAdmin && !scopeVend()) {
       // para el administrador: su ganancia (bruta − préstamo interno − vendedores) de las ventas del periodo cuyo cheque ya está disponible
       const conChq = allSales().filter(s => okSale(s) && inRange(s, range) && chqEst(s) === 'cobrado');
@@ -1596,6 +1615,7 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
       $('vDisp').textContent = money(mia); $('vDisp').className = 'v ' + (mia < 0 ? 'neg' : 'pos');
       $('sDisp').textContent = `${conChq.length} de ${nOkP} ${nOkP === 1 ? 'venta' : 'ventas'} con cheque disponible · el equipo tiene ${money(disponibleDe(''))} por cobrar`;
     }
+    $('vDisp').classList.toggle('larga', $('vDisp').textContent.length > 7);   // con centavos no cabe al tamaño normal
     renderDisp(scopeVend()); renderPend([...porAprobar, ...esperaChq]);
     $('vPend').textContent = money(vPorAprobar + vEsperaChq);
     $('sPend').textContent = (vPorAprobar + vEsperaChq) ? `${money(vPorAprobar)} por aprobar · ${money(vEsperaChq)} con cheque en espera` + (listos.length ? ` · ${listos.length} ${listos.length === 1 ? 'cheque' : 'cheques'} por declarar` : '') : 'Nada pendiente';
@@ -2146,7 +2166,7 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
     $('tSaldos').replaceChildren(...(vs.length ? vs.map(v => el('tr', {}, [
       el('td', { text: (v.nombre || 'Sin nombre') + (v.id === meId() ? ' (tú)' : '') }),
       el('td', { class: 'r' }, pagoCell(v)),
-      el('td', { class: 'r' }, el('strong', disponibleDe(v.id) < 0 ? { class: 'neg', text: money(disponibleDe(v.id)) } : { text: money(disponibleDe(v.id)) })),
+      el('td', { class: 'r' }, el('strong', disponibleDe(v.id) < 0 ? { class: 'neg', text: money(disponibleDe(v.id)) } : { text: money(disponibleDe(v.id)) }), cargoDe(v.id) ? el('span', { class: 'sub', text: `Ya descontados ${money(cargoDe(v.id))} de publicidad` }) : null),
       el('td', { class: 'r', text: money(chqPend(v.id)) }),
       el('td', { class: 'r' }, el('strong', { text: money(disponibleDe(v.id) + chqPend(v.id)) }))
     ])) : [emptyRow(5, 'Aún no hay saldos', 'Aparecen cuando haya ventas aprobadas y pagadas.')]));
@@ -2180,7 +2200,7 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
     if (p) {
       const mias = partsOf(meId());
       const pend = sum(mias.filter(waiting), ganEsp) + sum(mias.filter(s => okSale(s) && s.metodo === 'cheque' && chqEst(s) === 'pendiente'), gan);
-      $('pPlan').append(el('span', { class: 'sub', style: 'margin-top:8px', text: `Disponible para cobrar: ${money(disponibleDe(meId()))} · Ya te pagaron: ${money(pagadoA(meId()))} · Pendiente: ${money(pend)}` }));
+      $('pPlan').append(el('span', { class: 'sub', style: 'margin-top:8px', text: `Disponible para cobrar: ${money(disponibleDe(meId()))} · ${cargoDe(meId()) ? `Publicidad ya descontada: ${money(cargoDe(meId()))} · ` : ''}Ya te pagaron: ${money(pagadoA(meId()))} · Pendiente: ${money(pend)}` }));
     }
   }
 
@@ -2684,6 +2704,10 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
     }, () => {});
     db.collection('cheques').onSnapshot(snap => {
       state.chq = conLotes(snap.docs.map(clean));
+      render();
+    }, () => {});
+    db.collection('cargos').onSnapshot(snap => {
+      state.cargos = Object.fromEntries(snap.docs.map(clean).filter(d => d.id !== 'equipo' && d.dias && typeof d.dias === 'object').map(d => [d.id, d]));
       render();
     }, () => {});
     db.collection('pagos').onSnapshot(snap => {

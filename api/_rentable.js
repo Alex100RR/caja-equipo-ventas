@@ -38,6 +38,6 @@ export function rentabilidad(rows, vid, desde, hasta) {
   let gasto = 0;
   for (const f of filas) { const x = f.i > desde ? f.i : desde, y = f.f < hasta ? f.f : hasta; if (x <= y) gasto += n(f.g) * dias(x, y) / dias(f.i, f.f); }
 
-  const c = (v) => Math.round(v * 100) / 100;
+  const c = (v) => Math.round(v * 100 + 1e-6) / 100;   // medio centavo siempre sube, igual que en la página
   return { neto: c(bruta - gasto / activos.length), bruta: c(bruta), gasto: c(gasto), parte: c(gasto / activos.length), vendedores: activos.length, leido: n(estado.ok) };
 }

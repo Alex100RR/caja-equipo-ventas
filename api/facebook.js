@@ -4,6 +4,7 @@
 // La coleción fbads solo la ve el administrador (ver visible() en _lib.js).
 import { sql, getUser, contexto, okPost, send, fail } from './_lib.js';
 import { leerClaves, traer, mezclar } from './_facebook.js';
+import { cobrar } from './_cargos.js';
 
 const guardar = (path, data) => { const j = JSON.stringify(data); return sql`insert into docs (path, coll, data, ver) values (${path}, 'fbads', ${j}::jsonb, nextval('docs_ver'))
   on conflict (path) do update set data = excluded.data, ver = excluded.ver, gone = false`; };
@@ -24,8 +25,10 @@ export default async function handler(req, res) {
     const rows = await sql`select path, data from docs where coll = 'fbads' and not gone and (path = 'fbads/estado' or path like 'fbads/api-%')`;
     const estado = (rows.find(r => r.path === 'fbads/estado') || {}).data || {};
     const hace = Date.now() - (Number(estado.intento) || 0);
-    if (!estado.falta && hace < (diaria ? 3 * 3600e3 : 60e3)) return send(res, 200, { configurado: true, reciente: true });
-    if (diaria && hace < 60e3) return send(res, 200, { configurado: true, reciente: true });
+    if (hace < 60e3 || (!estado.falta && diaria && hace < 3 * 3600e3)) {
+      if (!estado.falta) await cobrar();   // el gasto está al día, pero el equipo pudo cambiar
+      return send(res, 200, { configurado: true, reciente: true });
+    }
 
     const ahora = new Date();
     await guardar('fbads/estado', { ...estado, intento: ahora.getTime() });
@@ -40,6 +43,7 @@ export default async function handler(req, res) {
     const desde = lista.map(c => c.desde).filter(Boolean).sort()[0] || '';
     const falta = cuentas.some(c => c.falta);
     await guardar('fbads/estado', { intento: ahora.getTime(), ok: leidas.length ? ahora.getTime() : Number(estado.ok) || 0, desde, cuentas: lista, errores, falta });
+    if (!falta) await cobrar();
     if (diaria) return send(res, 200, { configurado: true, ok: !errores.length });
     send(res, 200, { configurado: true, cuentas: cuentas.length, leidas: leidas.length, errores, falta });
   } catch (e) {
