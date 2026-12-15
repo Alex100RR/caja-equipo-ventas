@@ -553,6 +553,16 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
   .fig .k { font-family: var(--body); } .fig .v { font-size: 1.8rem; letter-spacing: 0; }
   body:has(#tabEquipo[hidden]) #figDisp .v, body:has(#tabEquipo:not([hidden])) .fig.hl .v { letter-spacing: -.01em; }
 
+/* publicidad: cada periodo es un botón que ya enseña su gasto */
+  .fbper { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; padding: 14px 0 0; }
+  .fbper button { display: grid; gap: 1px; align-content: start; text-align: left; min-width: 0; padding: 10px 10px 9px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; color: var(--ink); font-family: var(--body); cursor: pointer; }
+  .fbper .k { font-size: var(--t1); font-weight: 600; } .fbper .v { font-family: var(--display); font-size: 1.3rem; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; } .fbper .s { font-size: var(--t1); color: var(--muted); }
+  .fbper button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); } .fbper button[aria-pressed="true"] .s { color: inherit; }
+  .fbper button { grid-column: span 2; } .fbper button:nth-child(n+4) { grid-column: span 3; }
+  #fbRango { margin: 0; padding: 12px 0 0; }
+  @media (min-width: 821px) { .fbper { grid-template-columns: repeat(5, minmax(0, 1fr)); } .fbper button:nth-child(n) { grid-column: auto; } }
+  @media (max-width: 820px) { .fbper .v { font-size: 1.15rem; } }
+
 /* ---------- Resumen: cada cifra con su propia forma ---------- */
   .figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .figures > * { grid-column: 1 / -1; min-width: 0; }
@@ -767,6 +777,11 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
     <div class="panel" id="fbPanel" hidden>
       <div class="ph"><span>Publicidad en Facebook <small id="fbLbl">hoy</small></span><label class="btn ghost small" for="fbFile" id="fbBtn">Importar CSV de Facebook</label><button class="btn ghost small" type="button" id="fbSync" hidden>Actualizar ahora</button></div>
       <input type="file" id="fbFile" accept=".csv,text/csv,text/plain" class="vh" aria-label="Importar CSV de Facebook">
+      <div class="fbper" id="fbPer" role="group" aria-label="Periodo del gasto de publicidad"></div>
+      <div class="rango" id="fbRango" hidden>
+        <label>Desde<input type="date" id="fbDesde"></label>
+        <label>Hasta<input type="date" id="fbHasta"></label>
+      </div>
       <div class="fb-bar" id="fbBar"><span class="msg" id="fbMsg"></span><span id="fbActs"></span></div>
       <div class="mini" id="fbMini">
         <div><span class="k">Gasto en anuncios</span><span class="v" id="fbGasto">—</span><span class="s" id="fbGastoS">&nbsp;</span></div>
@@ -776,7 +791,7 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
       <div id="fbDet" hidden>
         <div class="ph" id="fbPTit">Por portafolio</div>
         <div class="tbl-wrap"><table>
-          <thead><tr><th id="thFbP">Portafolio</th><th class="r">Gasto</th><th class="r">Hoy</th><th class="r">Ayer</th><th class="r">Parte del gasto</th></tr></thead>
+          <thead><tr><th id="thFbP">Portafolio</th><th class="r">Gasto</th><th class="r">Parte del gasto</th></tr></thead>
           <tbody id="tFbP"></tbody>
         </table></div>
         <div class="ph">Gasto por día</div>
@@ -986,7 +1001,7 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
   const fmtDate = (s) => parse(s).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' });
   const fmtShort = (s) => parse(s).toLocaleDateString('es', { day: 'numeric', month: 'short' });
   const nf = new Intl.NumberFormat('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-  const money = (n) => (n < 0 ? '−$' : '$') + nf.format(Math.abs(n || 0));
+  const money = (n) => { const s = nf.format(Math.abs(n || 0)); return (n < 0 ? '−$' : '$') + (/\.\d$/.test(s) ? s + '0' : s); };   // $570.10, no $570.1
 
   const PLANES = { con_publicidad: 'Paga su publicidad', sin_publicidad: 'No paga publicidad' };
   const DEFAULT_TARIFAS = { con_publicidad: 1100, sin_publicidad: 700 };
@@ -1167,15 +1182,15 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
     const ctas = state.fbE.cuentas.filter(c => c.ok), uno = new Set([...ctas.map(c => c.p), ...state.fbApi.map(r => r.p)]).size < 2;
     const por = {}, dias = {}, nom = (r) => (uno ? r.t : r.p) || 'Importado a mano';
     $('fbPTit').textContent = uno ? 'Por cuenta publicitaria' + (ctas.length ? ' de ' + ctas[0].p : '') : 'Por portafolio'; $('thFbP').textContent = uno ? 'Cuenta' : 'Portafolio';
-    ctas.forEach(c => { const k = uno ? c.n : c.p; (por[k] = por[k] || { g: 0, h: 0, a: 0, t: new Set() }).t.add(c.n); });
+    ctas.forEach(c => { const k = uno ? c.n : c.p; (por[k] = por[k] || { g: 0, t: new Set() }).t.add(c.n); });
     all.forEach(r => {
-      const x = por[nom(r)] = por[nom(r)] || { g: 0, h: 0, a: 0, t: new Set() }, g = fbIn(r, range);
-      x.g += g; x.h += fbIn(r, [hoy, hoy]); x.a += fbIn(r, [ayer, ayer]); if (r.t) x.t.add(r.t);
+      const x = por[nom(r)] = por[nom(r)] || { g: 0, t: new Set() }, g = fbIn(r, range);
+      x.g += g; if (r.t) x.t.add(r.t);
       if (g > 0 && r.i === r.f) { const d = dias[r.i] = dias[r.i] || {}; d[nom(r)] = (d[nom(r)] || 0) + r.g; }
     });
     $('tFbP').replaceChildren(...Object.entries(por).sort((a, b) => b[1].g - a[1].g || a[0].localeCompare(b[0])).map(([p, x]) => el('tr', {}, [
       el('td', {}, [el('strong', { text: p }), x.t.size && !(x.t.size === 1 && x.t.has(p)) ? el('span', { class: 'sub', text: [...x.t].join(' · ') }) : null]),
-      el('td', { class: 'r', text: money(x.g) }), el('td', { class: 'r', text: money(x.h) }), el('td', { class: 'r', text: money(x.a) }), el('td', { class: 'r', text: tot ? Math.round(x.g / tot * 100) + '%' : '0%' })])));
+      el('td', { class: 'r', text: money(x.g) }), el('td', { class: 'r', text: tot ? Math.round(x.g / tot * 100) + '%' : '0%' })])));
     const lista = Object.entries(dias).sort((a, b) => b[0].localeCompare(a[0])), { rows, more } = limited('fbD', lista, 14, 3);
     $('tFbD').replaceChildren(...(lista.length ? [...rows.map(([d, x]) => { const ps = Object.entries(x).sort((a, b) => b[1] - a[1]); return el('tr', {}, [
       el('td', { text: d === hoy ? 'Hoy' : d === ayer ? 'Ayer' : fmtDate(d) }), el('td', { class: 'r', text: money(ps.reduce((s, [, g]) => s + g, 0)) }), el('td', { class: 'fbps' }, ps.map(([p, g]) => el('span', {}, [p + ' ', el('b', { text: money(g) })])))]); }), ...(more ? [more] : [])]
@@ -1185,11 +1200,26 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
   // gasto de una fila dentro de un rango: si la fila cubre varios días se reparte parejo por día
   const fbIn = (r, [a, b]) => { const x = r.i > a ? r.i : a, y = r.f < b ? r.f : b; return x > y ? 0 : r.g * daysIn(x, y) / daysIn(r.i, r.f); };
   let fbDraft = null, fbBusy = false, fbNote = null;
+  // los mismos periodos de la app: tocar uno aquí es lo mismo que tocarlo arriba
+  const FB_PER = [['hoy', 'Hoy'], ['semana', 'Esta semana'], ['mes', 'Este mes'], ['anio', 'Este año'], ['rango', 'Personalizado']];
+  const fbCorta = ([a, b]) => { const s = (d) => fmtDate(d).replace(/ \d{4}$/, ''); return a === b ? s(a) : a.slice(0, 7) === b.slice(0, 7) ? Number(a.slice(8)) + ' al ' + s(b) : s(a) + ' al ' + s(b); };
+  function renderFbPer(all) {
+    $('fbPer').hidden = !all.length; $('fbRango').hidden = !all.length || state.period !== 'rango';
+    $('fbDesde').value = state.rango[0]; $('fbHasta').value = state.rango[1];
+    const foco = document.activeElement && document.activeElement.closest('#fbPer button');
+    $('fbPer').replaceChildren(...FB_PER.map(([p, n]) => {
+      const sin = p === 'rango' && !(state.rango[0] && state.rango[1]), r = periodRange(p);
+      return el('button', { type: 'button', 'data-fp': p, 'aria-pressed': String(state.period === p) }, [
+        el('span', { class: 'k', text: n }), el('span', { class: 'v', text: sin ? 'Elegir' : money(sum(all, x => fbIn(x, r))) }), el('span', { class: 's', text: sin ? 'desde y hasta' : fbCorta(r) })]);
+    }));
+    if (foco) $('fbPer').querySelector(`[data-fp="${foco.dataset.fp}"]`).focus({ preventScroll: true });
+  }
   function renderFb(range, pw) {
     $('fbPanel').hidden = !state.isAdmin;
     if (!state.isAdmin) return;
     $('fbLbl').textContent = pw;
     const all = fbRows(), conectado = fbOn();
+    renderFbPer(all);
     const by = {};
     all.forEach(r => { const g = fbIn(r, range); if (g > 0) by[r.c] = (by[r.c] || 0) + g; });
     const list = Object.entries(by).map(([c, g]) => ({ c, g })).sort((a, b) => b.g - a.g);
@@ -2138,6 +2168,12 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
     ['ventas', 'listos', 'hist'].forEach(x => delete lim[x]);
     render();
   }));
+  // al cambiar el periodo desde aquí, lo de arriba cambia de alto: el panel se queda donde estaba
+  const sinSaltar = (fn) => { const y = $('fbPanel').getBoundingClientRect().top; fn(); const d = $('fbPanel').getBoundingClientRect().top - y; if (d) window.scrollBy(0, d); };
+  $('fbPer').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (b) sinSaltar(() => $('fPeriod').querySelector(`[data-p="${b.dataset.fp}"]`).click());
+  });
+  [['fbDesde', 'fDesde'], ['fbHasta', 'fHasta']].forEach(([id, de]) => $(id).addEventListener('change', () => sinSaltar(() => { $(de).value = $(id).value; $(de).dispatchEvent(new Event('change')); })));
   $('pNombre').addEventListener('input', () => { $('pNombre').dataset.dirty = '1'; });
 
   function showStatus(t) { const s = $('status'); s.textContent = t; s.hidden = !t; }
