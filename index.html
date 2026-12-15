@@ -119,6 +119,9 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .fig.click { cursor: pointer; }
 .fig.click:hover { border-color: var(--accent); }
 .fig .btn { justify-self: start; margin-top: 6px; }
+.banner.bad { background: var(--bad-soft); color: var(--bad); font-size: 0.95rem; margin: 0 20px 14px; }
+.sub.neg { color: var(--bad) !important; }
+.fig .s .neg { display: block; font-weight: 600; }
 a.tel { color: var(--accent); font-weight: 600; white-space: nowrap; }
 
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
@@ -391,8 +394,9 @@ tbody tr:hover td:has(.empty) { background: transparent; }
 
     <div class="panel" id="prestPanel" hidden>
       <div class="ph"><span>Negocios con préstamo interno por pagar</span> <small id="prestLbl"></small></div>
+      <div class="banner bad" id="prestAviso" role="alert" hidden></div>
       <div class="tbl-wrap"><table>
-        <thead><tr><th>Cliente</th><th>Teléfono</th><th>Número de deal</th><th>Fecha</th><th class="r">Broker Fee</th><th class="r">Préstamo</th><th>Estado</th></tr></thead>
+        <thead><tr><th>Cliente</th><th>Teléfono</th><th>Número de deal</th><th>Fecha</th><th>Límite de pago</th><th class="r">Broker Fee</th><th class="r">Préstamo</th><th>Estado</th></tr></thead>
         <tbody id="tPrest"></tbody>
       </table></div>
     </div>
@@ -907,9 +911,21 @@ tbody tr:hover td:has(.empty) { background: transparent; }
   const readyCheques = () => allSales().filter(s => isPend(s) && involves(s) && chqDate(s) <= today());
 
   // detalle de los préstamos internos por pagar del vendedor, con el teléfono del cliente para poder llamarlo
+  // el préstamo interno se paga dentro de los 30 días desde que se registró la venta; pasado ese plazo el vendedor no cobra el cheque hasta que se pague
+  const PLAZO_PRESTAMO = 30;
+  const regDate = (s) => Number(s.creado) > 0 ? iso(new Date(Number(s.creado))) : s.fecha;
+  const limitePrest = (s) => addDays(regDate(s), PLAZO_PRESTAMO);
+  const prestVencido = (s) => today() > limitePrest(s);
+  let prestSel = null;   // null = por defecto: abierto si hay préstamos vencidos, para que el aviso se vea sin dar clic
   let prestOpen = false;
   function renderPrest(list) {
-    if (!list.length) prestOpen = false;
+    const venc = list.filter(prestVencido), uno = venc.length === 1;
+    prestOpen = !!list.length && (prestSel === null ? venc.length > 0 : prestSel);
+    $('prestAviso').hidden = !venc.length;
+    $('prestAviso').textContent = !venc.length ? '' : uno
+      ? `Pasaron más de ${PLAZO_PRESTAMO} días y ${venc[0].cliente || 'el cliente'} no ha pagado su préstamo interno de ${money(venc[0].prestamoInterno)}. No vas a poder cobrar ese cheque a menos que llames al cliente y pague el préstamo.`
+      : `Pasaron más de ${PLAZO_PRESTAMO} días y ${venc.length} préstamos internos siguen sin pagarse: ${venc.map(s => `${s.cliente || 'Sin nombre'} (${money(s.prestamoInterno)})`).join(', ')}. No vas a poder cobrar esos cheques a menos que llames a los clientes y paguen los préstamos.`;
+    if (venc.length) $('sPrest').append(el('span', { class: 'neg', text: uno ? `1 con más de ${PLAZO_PRESTAMO} días` : `${venc.length} con más de ${PLAZO_PRESTAMO} días` }));
     const b = $('prestBtn');
     b.hidden = !list.length; b.textContent = prestOpen ? 'Ocultar detalles' : 'Ver detalles'; b.setAttribute('aria-expanded', String(prestOpen));
     $('figPrest').classList.toggle('click', !!list.length);
@@ -917,20 +933,22 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     $('prestLbl').textContent = `${list.length} ${list.length === 1 ? 'negocio' : 'negocios'} · ${money(sum(list, s => Number(s.prestamoInterno)))}`;
     $('tPrest').replaceChildren(...list.map(s => {
       const tel = String(s.telefono || '').replace(/[^\d+]/g, '');
+      const lim = limitePrest(s), quedan = diffDays(lim, today()), v = prestVencido(s), ds = (n) => n === 1 ? '1 día' : `${n} días`;
       return el('tr', {}, [
         el('td', {}, [s.cliente || 'Sin nombre', s.nota ? el('span', { class: 'sub', text: s.nota }) : null]),
         el('td', {}, tel ? el('a', { class: 'tel', href: 'tel:' + tel, text: s.telefono, 'aria-label': `Llamar a ${s.cliente || 'cliente'}: ${s.telefono}` }) : '—'),
         el('td', { text: s.deal ? String(s.deal) : '—' }),
         el('td', { class: 'num', text: fmtDate(s.fecha) }),
+        el('td', { class: 'num' }, [fmtDate(lim), el('span', { class: 'sub' + (v ? ' neg' : ''), text: v ? `Venció hace ${ds(-quedan)}` : quedan ? `Quedan ${ds(quedan)}`.replace('Quedan 1 ', 'Queda 1 ') : 'Vence hoy' })]),
         el('td', { class: 'r', text: s.gananciaBruta ? money(s.gananciaBruta) : '—' }),
         el('td', { class: 'r', text: money(s.prestamoInterno) }),
-        el('td', {}, el('span', { class: 'pill warn', text: waiting(s) ? 'Venta por aprobar' : chqEst(s) === 'cobrado' ? 'Cheque disponible' : 'Cheque en espera' }))
+        el('td', {}, el('span', { class: 'pill ' + (v ? 'bad' : 'warn'), text: v ? 'No puedes cobrar el cheque' : waiting(s) ? 'Venta por aprobar' : chqEst(s) === 'cobrado' ? 'Cheque disponible' : 'Cheque en espera' }))
       ]);
     }));
   }
   $('figPrest').addEventListener('click', () => {
     if ($('prestBtn').hidden) return;
-    prestOpen = !prestOpen; render();
+    prestSel = !prestOpen; render();
     if (prestOpen) $('prestPanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });
 
@@ -963,7 +981,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
       $('sPrest').textContent = conP.length ? `${conP.length} ${conP.length === 1 ? 'préstamo interno' : 'préstamos internos'} · por pagar ${money(debe)}` : 'Sin préstamos internos';
     } else {
       // el vendedor ve lo que se prestó para hacer sus negocios y aún no se ha pagado. Es una deuda: no depende del periodo elegido
-      const deben = allSales().filter(s => involves(s) && debePrestamo(s) && estadoDe(s) !== 'rechazada' && !cancelada(s)).sort((a, b) => b.fecha.localeCompare(a.fecha));
+      const deben = allSales().filter(s => involves(s) && debePrestamo(s) && estadoDe(s) !== 'rechazada' && !cancelada(s)).sort((a, b) => regDate(a).localeCompare(regDate(b)));   // primero los más antiguos
       $('kPrest').textContent = 'Préstamo interno por pagar';
       $('vPrest').textContent = money(sum(deben, s => Number(s.prestamoInterno)));
       $('sPrest').textContent = deben.length ? deben.slice(0, 3).map(s => `${s.cliente || 'Sin nombre'} ${money(s.prestamoInterno)}`).join(' · ') + (deben.length > 3 ? ` · y ${deben.length - 3} más` : '') : 'No debes préstamos internos';
