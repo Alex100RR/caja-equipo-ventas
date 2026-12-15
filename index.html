@@ -452,7 +452,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
           <label class="f">Nombre del cliente<input type="text" id="sCliente" autocomplete="off"></label>
           <label class="f">Teléfono del cliente (opcional)<input type="tel" id="sTel" inputmode="tel" autocomplete="off"></label>
           <label class="f">Número de deal (opcional)<input type="text" id="sDeal" autocomplete="off"></label>
-          <label class="f">Ganancia bruta de la venta ($, máximo 5,000)<input type="number" id="sBruta" min="0" max="5000" step="0.01" inputmode="decimal" placeholder="0.00"></label>
+          <label class="f">Broker Fee ($, máximo 5,000)<input type="number" id="sBruta" min="0" max="5000" step="0.01" inputmode="decimal" placeholder="0.00"></label>
           <label class="f">Préstamo<select id="sPTipo"><option value="">Sin préstamo</option><option value="dealer">Préstamo del dealer</option><option value="interno">Préstamo interno</option></select></label>
           <label class="f" id="sPMontoWrap" hidden>Monto del préstamo ($)<input type="number" id="sPMonto" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></label>
           <label class="f wide">Nota (opcional)<input type="text" id="sNota" autocomplete="off"></label>
@@ -480,7 +480,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
         <small id="ventasQInfo" aria-live="polite"></small>
       </div>
       <div class="tbl-wrap"><table>
-        <thead><tr><th>Fecha</th><th>Cliente</th><th>Vendedores y reparto</th><th class="r">Préstamo</th><th class="r">Ganancia bruta</th><th class="r" id="thGan">Repartido</th><th></th></tr></thead>
+        <thead><tr><th>Fecha</th><th>Cliente</th><th>Vendedores y reparto</th><th class="r">Préstamo</th><th class="r">Broker Fee</th><th class="r" id="thGan">Repartido</th><th></th></tr></thead>
         <tbody id="tVentas"></tbody>
       </table></div>
     </div>
@@ -909,7 +909,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
       const bruta = sum(okP, s => s.gananciaBruta), vend = sum(inP, gan), prest = sum(okP, s => Number(s.prestamoInterno) || 0);
       $('kGan').textContent = state.period === 'hoy' ? 'Tu ganancia de hoy' : `Tu ganancia ${pw}`;
       $('vGan').textContent = money(bruta - prest - vend);
-      $('sGan').textContent = `Bruta ${money(bruta)}${prest ? ` − préstamo interno ${money(prest)}` : ''} − vendedores ${money(vend)} · ${okP.length} ${okP.length === 1 ? 'venta' : 'ventas'}`;
+      $('sGan').textContent = `Broker Fee ${money(bruta)}${prest ? ` − préstamo interno ${money(prest)}` : ''} − vendedores ${money(vend)} · ${okP.length} ${okP.length === 1 ? 'venta' : 'ventas'}`;
     }
     $('figPrest').hidden = !state.isAdmin; $('figPrest').parentNode.classList.toggle('three', !state.isAdmin);
     if (state.isAdmin) {
@@ -1158,7 +1158,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     const overCap = draft.length && t > saleCap() + 0.005;
     const over = overCap || (b > 0 && t > b + 0.005);
     r.className = over ? 'err' : '';
-    r.textContent = !draft.length ? 'Añade al menos un vendedor' : overCap ? `Repartido ${money(t)}: supera el máximo de ${money(saleCap())} por venta` : b > 0 ? (over ? `Repartido ${money(t)}: supera la ganancia bruta por ${money(t - b)}` : `Repartido ${money(t)} de ${money(b)} · queda ${money(b - t)}`) : `Repartido ${money(t)} · falta la ganancia bruta`;
+    r.textContent = !draft.length ? 'Añade al menos un vendedor' : overCap ? `Repartido ${money(t)}: supera el máximo de ${money(saleCap())} por venta` : b > 0 ? (over ? `Repartido ${money(t)}: supera el Broker Fee por ${money(t - b)}` : `Repartido ${money(t)} de ${money(b)} · queda ${money(b - t)}`) : `Repartido ${money(t)} · falta el Broker Fee`;
   }
   function renderReparto() {
     $('rRows').replaceChildren(...draft.map((d, i) => {
@@ -1238,7 +1238,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
       if (d.telefono != null && String(d.telefono).trim()) { $('sTel').value = String(d.telefono).trim().slice(0, 40); got.push('teléfono'); }
       if (d.deal != null && String(d.deal).trim()) { $('sDeal').value = String(d.deal).trim().slice(0, 60); got.push('número de negocio'); }
       const gb = Number(d.gananciaBruta);
-      if (d.gananciaBruta != null && gb > 0) { $('sBruta').value = gb; got.push('ganancia bruta'); }
+      if (d.gananciaBruta != null && gb > 0) { $('sBruta').value = gb; got.push('Broker Fee'); }
       const missing = []; let added = 0;
       for (const nm of Array.isArray(d.vendedores) ? d.vendedores.slice(0, 10) : []) {
         const v = matchSeller(nm);
@@ -1585,15 +1585,15 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     const bruta = brutaVal();
     const pTipo = $('sPTipo').value, pMonto = pTipo ? Math.max(0, Number($('sPMonto').value) || 0) : 0;
     if (pTipo && !pMonto) return fieldErr('sPMonto', 'Escribe el monto del préstamo o elige «Sin préstamo».');
-    if (!(bruta > 0)) return fieldErr('sBruta', 'Declara la ganancia bruta de la venta.');
-    if (bruta > 5000) return fieldErr('sBruta', 'La ganancia bruta de una venta no puede pasar de $5,000.');
+    if (!(bruta > 0)) return fieldErr('sBruta', 'Escribe el Broker Fee de la venta.');
+    if (bruta > 5000) return fieldErr('sBruta', 'El Broker Fee de una venta no puede pasar de $5,000.');
     if (!draft.length) return formMsg('sMsg', 'Añade al menos un vendedor a la venta.', true);
     if (!state.isAdmin && !draft.some(d => d.vid === meId())) return formMsg('sMsg', 'Debes participar en la venta que reportas.', true);
     for (const d of draft) {
       if (!(d.monto > 0)) return formMsg('sMsg', `Pon cuánto le toca a ${vendName(d.vid)}, o quítalo de la venta.`, true);
       if (draftSum() > saleCap() + 0.005) return formMsg('sMsg', `El reparto (${money(draftSum())}) supera el máximo de ${money(saleCap())} que se reparte en esta venta.`, true);
     }
-    if (draftSum() > bruta + 0.005) return formMsg('sMsg', `El reparto (${money(draftSum())}) supera la ganancia bruta (${money(bruta)}).`, true);
+    if (draftSum() > bruta + 0.005) return formMsg('sMsg', `El reparto (${money(draftSum())}) supera el Broker Fee (${money(bruta)}).`, true);
     const reparto = draft.map(d => ({ vendedorId: d.vid, monto: d.monto }));
     // toda venta se paga con cheque: queda pendiente hasta que el administrador declare si se pagó
     const doc = { fecha, cliente, telefono: $('sTel').value.trim(), deal: $('sDeal').value.trim(), gananciaBruta: bruta, reparto, metodo: 'cheque', chequeFecha: fecha, monto: draftSum(), prestamoDealer: pTipo === 'dealer' ? pMonto : 0, prestamoInterno: pTipo === 'interno' ? pMonto : 0, nota: $('sNota').value.trim(), creado: Date.now(), registradoPor: state.uid };

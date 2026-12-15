@@ -127,7 +127,7 @@ export async function puedeEscribir(user, ctx, op, path, data) {
     if (op !== 'update' || data.reparto !== undefined) {
       if (!Array.isArray(data.reparto) || !data.reparto.some(r => r && r.vendedorId === ctx.meId)) return 'debes participar en la venta que reportas';
     }
-    if (data.gananciaBruta !== undefined && !(Number(data.gananciaBruta) > 0 && Number(data.gananciaBruta) <= 5000)) return 'la ganancia bruta debe estar entre $0 y $5,000';
+    if (data.gananciaBruta !== undefined && !(Number(data.gananciaBruta) > 0 && Number(data.gananciaBruta) <= 5000)) return 'el Broker Fee debe estar entre $0 y $5,000';
     return '';
   }
   return 'solo el administrador puede hacer ese cambio';
