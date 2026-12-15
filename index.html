@@ -647,9 +647,11 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
   .figures:has(> #figRent:not([hidden])) { grid-template-areas: "disp gan prest pend" "rep gan rent rent"; } .figures:has(> #figRent:not([hidden])) > #aReportar { align-self: end; }
   body:has(#tabEquipo:not([hidden])) .figures { grid-template-columns: 1.35fr 1fr 1fr 1fr; grid-template-areas: "gan disp prest pend"; }
 }
-#figDisp .v { white-space: nowrap; }
+#figDisp .v, #vGan { white-space: nowrap; }
+#sGan .resta { display: block; margin-bottom: 4px; color: var(--ink); font-weight: 600; }
+body:has(#tabEquipo:not([hidden])) .fig.hl .v.neg { color: var(--bad); }
 .chart text.monto { fill: var(--ink); font-weight: 700; }
-@media (min-width: 1000px) { body:has(#tabEquipo[hidden]) #figDisp .v.larga { font-size: clamp(2.6rem, 4.4vw, 3.5rem); } }
+@media (min-width: 1000px) { body:has(#tabEquipo[hidden]) #figDisp .v.larga, body:has(#tabEquipo:not([hidden])) .fig.hl .v.larga { font-size: clamp(2.6rem, 4.4vw, 3.5rem); } }
 </style>
 
 <!-- logo: la placa. Se dibuja aquí una vez y se usa en la entrada y en la cabecera -->
@@ -1589,7 +1591,7 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
     const ms = monthStart(today());
 
     $('kGan').textContent = state.period === 'hoy' ? 'Ganancia de hoy' : `Ganancia ${pw}`;
-    $('vGan').textContent = money(sum(inP, gan));
+    $('vGan').textContent = money(sum(inP, gan)); $('vGan').className = 'v';
     const okMias = inP.filter(okSale), nOk = okMias.filter(s => cuentaPara(s, s.vendedorId)).length;
     $('sGan').textContent = `${nOk} ${nOk === 1 ? 'venta aprobada' : 'ventas aprobadas'}` + (scopeVend() ? enOtras(okMias.length - nOk) : ' · todo el equipo');
     if (state.isAdmin && !scopeVend()) {
@@ -1599,6 +1601,13 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
       $('kGan').textContent = state.period === 'hoy' ? 'Ganancia bruta de la compañía hoy' : `Ganancia bruta de la compañía ${pw}`;
       $('vGan').textContent = money(bruta - vend);
       $('sGan').textContent = `Broker Fee ${money(bruta)} − vendedores ${money(vend)} · ${okP.length} ${okP.length === 1 ? 'venta' : 'ventas'}${prest ? ` · quitando préstamos internos (${money(prest)}): ${money(bruta - vend - prest)}` : ''}`;
+    }
+    // la ganancia real del administrador: lo que le quedó a la compañía menos la publicidad gastada en las mismas fechas
+    if (state.isAdmin && !scopeVend() && fbRows().length) {
+      const bruta = sum(allSales().filter(s => okSale(s) && inRange(s, range)), brutaCia), pub = Math.round(sum(fbRows(), r => fbIn(r, range)) * 100) / 100, real = Math.round((bruta - pub) * 100) / 100;
+      $('kGan').textContent = state.period === 'hoy' ? 'Ganancia real de la compañía hoy' : `Ganancia real de la compañía ${pw}`;
+      $('vGan').textContent = money(real); $('vGan').className = 'v' + (real < 0 ? ' neg' : '') + (money(real).length > 7 ? ' larga' : '');
+      $('sGan').replaceChildren(el('strong', { class: 'resta', text: `Ganancia bruta ${money(bruta)} − publicidad ${money(pub)}` }), $('sGan').textContent);
     }
     $('figPrest').hidden = false;
     // lo que se prestó para hacer los negocios y aún no se ha pagado. Es una deuda: no depende del periodo elegido
