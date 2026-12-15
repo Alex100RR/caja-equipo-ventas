@@ -81,6 +81,9 @@ section[hidden] { display: none; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
 .toolbar .grow { flex: 1; }
 .seg { display: inline-flex; gap: 2px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.rango { display: flex; gap: 10px; flex-wrap: wrap; }
+.rango label { display: flex; align-items: center; gap: 8px; font-size: .9rem; font-weight: 600; color: var(--muted); }
+.rango input { width: auto; }
 .seg button { font: 600 0.92rem var(--body); border: 0; background: transparent; color: var(--muted); padding: 6px 14px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
 
@@ -278,7 +281,8 @@ tbody tr:hover td:has(.empty) { background: transparent; }
   .toolbar { align-items: stretch; }
   .toolbar label.f { flex: 1 1 100%; min-width: 0 !important; }
   .toolbar .grow { display: none; }
-  .seg { width: 100%; }
+  .seg { width: 100%; flex-wrap: wrap; }
+  .rango { width: 100%; } .rango label { flex: 1 1 140px; } .rango input { flex: 1; min-width: 0; }
   .seg button { flex: 1; padding: 9px 4px; font-size: .88rem; }
   .btn { padding: 12px 18px; }
   .btn.small { padding: 9px 14px; font-size: .92rem; }
@@ -375,11 +379,17 @@ tbody tr:hover td:has(.empty) { background: transparent; }
       <select id="fVend"><option value="">Todo el equipo</option></select>
     </label>
     <div class="grow"></div>
+    <div class="rango" id="fRango" hidden>
+      <label>Desde<input type="date" id="fDesde"></label>
+      <label>Hasta<input type="date" id="fHasta"></label>
+    </div>
     <div class="seg" id="fPeriod" role="group" aria-label="Periodo">
+      <button data-p="todo" aria-pressed="false" hidden>Todo</button>
       <button data-p="hoy" aria-pressed="true">Hoy</button>
       <button data-p="semana" aria-pressed="false">Esta semana</button>
       <button data-p="mes" aria-pressed="false">Este mes</button>
       <button data-p="anio" aria-pressed="false">Este año</button>
+      <button data-p="rango" aria-pressed="false">Personalizado</button>
     </div>
   </div>
 
@@ -527,7 +537,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
       </table></div>
     </div>
     <div class="panel">
-      <div class="ph">Historial <small>cheques disponibles y cancelados</small></div>
+      <div class="ph">Historial <small id="histLbl">cheques disponibles y cancelados</small></div>
       <div class="tbl-wrap"><table>
         <thead><tr><th>Declarado el</th><th>Deal</th><th>Cliente</th><th>Vendedor</th><th class="r">Monto</th><th>Estado</th><th></th></tr></thead>
         <tbody id="tHist"></tbody>
@@ -554,7 +564,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
       </form>
     </div>
     <div class="panel">
-      <div class="ph">Saldo por vendedor <small>lo declara el administrador</small></div>
+      <div class="ph">Saldo por vendedor <small>saldo al día de hoy, con todas las fechas</small></div>
       <div class="tbl-wrap"><table>
         <thead><tr><th>Vendedor</th><th class="r">Ya pagado</th><th class="r">Disponible para cobrar</th><th class="r">Cheques pendientes</th><th class="r">Total a pagar</th></tr></thead>
         <tbody id="tSaldos"></tbody>
@@ -660,7 +670,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
   // ---------- estado ----------
   const state = {
     uid: null, isAdmin: false, profiles: [], planes: {}, tarifas: { ...DEFAULT_TARIFAS },
-    ventasPorVend: {}, aprob: {}, chq: {}, pagos: [], fb: {}, vend: '', period: 'hoy', tab: 'resumen', ready: false,
+    ventasPorVend: {}, aprob: {}, chq: {}, pagos: [], fb: {}, vend: '', period: 'hoy', periodL: 'todo', rango: ['', ''], tab: 'resumen', ready: false,
     entered: false, realAdmin: false, verComo: '', loaded: false, slow: false, loginBlock: '', loginTry: '', meName: ''
   };
   let db = null, user = null;
@@ -702,14 +712,30 @@ tbody tr:hover td:has(.empty) { background: transparent; }
   const ganEsp = (s) => Number(s.ganancia) || 0;
   const ventasPath = (vid) => `vendedores/${vid}/ventas`;
 
-  function periodRange() {
+  // Resumen tiene su periodo; Ventas, Cheques y Pagos comparten otro, que empieza en "Todo" para no esconder nada pendiente
+  const periodKey = () => state.tab === 'resumen' ? 'period' : 'periodL';
+  // fechas elegidas a mano: se pueden dejar abiertas por un lado, y si están al revés se ordenan
+  function rangoRange() {
+    const [a, b] = state.rango;
+    return a && b && a > b ? [b, a] : [a || '2000-01-01', b || '2100-12-31'];
+  }
+  function rangoWord() {
+    const [a, b] = state.rango, [x, y] = rangoRange();
+    return !a && !b ? 'en todas las fechas' : !b ? `desde el ${fmtDate(x)}` : !a ? `hasta el ${fmtDate(y)}` : x === y ? `el ${fmtDate(x)}` : `del ${fmtDate(x)} al ${fmtDate(y)}`;
+  }
+  function periodRange(p = state.period) {
     const t = today();
-    if (state.period === 'semana') return [weekStart(t), t];
-    if (state.period === 'mes') return [monthStart(t), t];
-    if (state.period === 'anio') return [t.slice(0, 4) + '-01-01', t];
+    if (p === 'rango') return rangoRange();
+    if (p === 'todo') return ['2000-01-01', '2100-12-31'];
+    if (p === 'semana') return [weekStart(t), t];
+    if (p === 'mes') return [monthStart(t), t];
+    if (p === 'anio') return [t.slice(0, 4) + '-01-01', t];
     return [t, t];
   }
-  const periodWord = () => ({ hoy: 'hoy', semana: 'esta semana', mes: 'este mes', anio: 'este año' })[state.period];
+  const periodWord = (p = state.period) => p === 'rango' ? rangoWord() : ({ hoy: 'hoy', semana: 'esta semana', mes: 'este mes', anio: 'este año', todo: '' })[p];
+  // para las listas: ¿la fecha cae en el periodo elegido? (con "Todo" entra también lo que no tenga fecha)
+  const enLista = (f) => { if (state.periodL === 'todo') return true; const [a, b] = periodRange(state.periodL); return !!f && f >= a && f <= b; };
+  const listaWord = () => state.periodL === 'todo' ? '' : ' · ' + periodWord(state.periodL);
   const scopeVend = () => state.isAdmin ? state.vend : meId();
   const inScope = (s) => !scopeVend() || s.vendedorId === scopeVend();
   const inRange = (s, [a, b]) => s.fecha >= a && s.fecha <= b;
@@ -747,7 +773,11 @@ tbody tr:hover td:has(.empty) { background: transparent; }
   }
   // los filtros solo aparecen donde hacen efecto: el periodo en Resumen; "Ver números de" donde hay datos por vendedor
   function syncToolbar() {
-    $('fPeriod').hidden = state.tab !== 'resumen';
+    $('fPeriod').hidden = !['resumen', 'ventas', 'cheques', 'pagos'].includes(state.tab);
+    const per = state[periodKey()];
+    $('fPeriod').querySelectorAll('button').forEach(x => { x.setAttribute('aria-pressed', String(x.dataset.p === per)); if (x.dataset.p === 'todo') x.hidden = state.tab === 'resumen'; });
+    $('fRango').hidden = $('fPeriod').hidden || per !== 'rango';
+    $('fDesde').value = state.rango[0]; $('fHasta').value = state.rango[1];
     $('fVendWrap').hidden = !(state.isAdmin && ['resumen', 'ventas', 'cheques', 'pagos'].includes(state.tab));
     $('toolbar').hidden = $('fPeriod').hidden && $('fVendWrap').hidden;
   }
@@ -1186,10 +1216,10 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     const sc = scopeVend();
     // el buscador filtra antes del tope de 300, para encontrar también ventas antiguas
     const q = $('ventasQ').value.trim();
-    const found = allSales().filter(involves).filter(saleMatcher(q));
-    const list = found.sort((a, b) => (state.isAdmin ? waiting(b) - waiting(a) : 0) || b.fecha.localeCompare(a.fecha) || (b.creado || 0) - (a.creado || 0)).slice(0, 300);
+    const found = allSales().filter(s => involves(s) && enLista(s.fecha)).filter(saleMatcher(q));
+    const list = found.sort((a, b) => (state.isAdmin ? waiting(b) - waiting(a) : 0) || b.fecha.localeCompare(a.fecha) || (b.creado || 0) - (a.creado || 0));
     $('ventasQInfo').textContent = q ? `${found.length} ${found.length === 1 ? 'venta encontrada' : 'ventas encontradas'}` : '';
-    $('ventasLbl').textContent = sc ? vendName(sc) : 'Todo el equipo';
+    $('ventasLbl').textContent = `${sc ? vendName(sc) : 'Todo el equipo'}${listaWord()} · ${found.length} ${found.length === 1 ? 'venta' : 'ventas'}`;
     $('thGan').textContent = sc ? (state.isAdmin ? 'Su parte' : 'Tu parte') : 'Repartido';
     const lv = limited('ventas', list, 20, 7);
     $('tVentas').replaceChildren(...(list.length ? [...lv.rows.map(s => {
@@ -1220,7 +1250,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
           }) : null
         ]))
       ]);
-    }), lv.more].filter(Boolean) : [q ? emptyRow(7, 'Ninguna venta coincide', 'Revisa el nombre del cliente, el teléfono o el número de deal.') : emptyRow(7, 'Aún no hay ventas reportadas', 'Escanea el documento o llena el formulario de arriba para reportar la primera.')]));
+    }), lv.more].filter(Boolean) : [q ? emptyRow(7, 'Ninguna venta coincide', 'Revisa el nombre del cliente, el teléfono o el número de deal.' + (state.periodL === 'todo' ? '' : ' También puedes elegir «Todo» arriba para buscar en todas las fechas.')) : state.periodL !== 'todo' ? emptyRow(7, 'No hay ventas en estas fechas', 'Elige otro periodo arriba, o «Todo» para verlas todas.') : emptyRow(7, 'Aún no hay ventas reportadas', 'Escanea el documento o llena el formulario de arriba para reportar la primera.')]));
   }
 
   // buscador de ventas: cada palabra debe aparecer en el cliente, el deal, la nota o el teléfono (este, comparando solo los dígitos)
@@ -1426,10 +1456,12 @@ tbody tr:hover td:has(.empty) { background: transparent; }
   function renderCheques() {
     const t = today();
     const chqs = allSales().filter(s => s.metodo === 'cheque' && involves(s) && estadoDe(s) !== 'rechazada');
-    const pend = chqs.filter(isPend);
+    const pend = chqs.filter(s => isPend(s) && enLista(chqDate(s)));
+    const otroPer = (n, titulo, hint) => state.periodL === 'todo' ? emptyRow(n, titulo, hint) : emptyRow(n, 'No hay cheques en estas fechas', 'Elige otro periodo arriba, o «Todo» para verlos todos.');
     const listos = pend.filter(s => chqDate(s) <= t).sort((a, b) => chqDate(a).localeCompare(chqDate(b)));
     const espera = pend.filter(s => chqDate(s) > t).sort((a, b) => chqDate(a).localeCompare(chqDate(b)));
-    const hist = chqs.filter(s => chqEst(s) === 'cobrado' || chqEst(s) === 'rebotado').sort((a, b) => chqCuando(b).localeCompare(chqCuando(a))).slice(0, 100);
+    const hist = chqs.filter(s => (chqEst(s) === 'cobrado' || chqEst(s) === 'rebotado') && enLista(chqCuando(s) || chqDate(s))).sort((a, b) => chqCuando(b).localeCompare(chqCuando(a)));
+    $('histLbl').textContent = `cheques disponibles y cancelados${listaWord()} · ${hist.length}`;
     const tot = (l) => money(sum(l, s => s.monto));
 
     const n = readyCheques().length;
@@ -1448,7 +1480,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
         armedDelete('Cancelado', () => setChq(s, 'rebotado'))
       ]) : el('span', { class: 'pill warn', text: okSale(s) ? 'Cheque en espera' : 'Por aprobar' })));
       return row;
-    }), ll.more].filter(Boolean) : [emptyRow(6, 'No hay cheques en espera', 'Cada venta reportada aparece aquí hasta que se declare su cheque disponible para cobrar.')]));
+    }), ll.more].filter(Boolean) : [otroPer(6, 'No hay cheques en espera', 'Cada venta reportada aparece aquí hasta que se declare su cheque disponible para cobrar.')]));
 
     $('tEspera').replaceChildren(...(espera.length ? espera.map(s => {
       const d = diffDays(chqDate(s), t);
@@ -1468,7 +1500,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
         saldo ? el('button', { class: 'btn ghost small', type: 'button', text: 'Préstamo no pagado', onclick: () => setSaldo(s, false) }) : null,
         el('button', { class: 'btn ghost small', type: 'button', text: 'Deshacer', onclick: () => setChq(s, 'pendiente') })]) : null));
       return row;
-    }), lh.more].filter(Boolean) : [emptyRow(7, 'Aún no hay cheques declarados', null)]));
+    }), lh.more].filter(Boolean) : [otroPer(7, 'Aún no hay cheques declarados', null)]));
   }
 
   const correoDraft = {};
@@ -1619,15 +1651,16 @@ tbody tr:hover td:has(.empty) { background: transparent; }
       el('td', { class: 'r', text: money(chqPend(v.id)) }),
       el('td', { class: 'r' }, el('strong', { text: money(disponibleDe(v.id) + chqPend(v.id)) }))
     ])) : [emptyRow(5, 'Aún no hay saldos', 'Aparecen cuando haya ventas aprobadas y pagadas.')]));
-    const list = state.pagos.filter(g => !scopeVend() || g.vendedorId === scopeVend()).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || (b.creado || 0) - (a.creado || 0)).slice(0, 300);
-    $('pagosLbl').textContent = scopeVend() ? vendName(scopeVend()) : 'Todo el equipo';
+    const delPer = state.pagos.filter(g => (!scopeVend() || g.vendedorId === scopeVend()) && enLista(g.fecha));
+    const list = delPer.slice().sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || (b.creado || 0) - (a.creado || 0)).slice(0, 300);
+    $('pagosLbl').textContent = `${scopeVend() ? vendName(scopeVend()) : 'Todo el equipo'}${listaWord()} · ${delPer.length} ${delPer.length === 1 ? 'pago' : 'pagos'} · ${money(sum(delPer, g => g.monto))}`;
     $('tPagos').replaceChildren(...(list.length ? list.map(g => el('tr', {}, [
       el('td', { class: 'num', text: /^\d{4}-\d{2}-\d{2}$/.test(g.fecha) ? fmtDate(g.fecha) : '—' }),
       el('td', { text: vendName(g.vendedorId) }),
       el('td', { text: g.nota || '—' }),
       el('td', { class: 'r', text: money(g.monto) }),
       el('td', { class: 'acts' }, state.isAdmin ? el('div', { class: 'row-actions' }, armedDelete('Borrar', () => db.doc('pagos/' + g.id).delete())) : null)
-    ])) : [emptyRow(5, 'Aún no hay pagos registrados', state.isAdmin ? 'Registra arriba cada pago que le hagas a un vendedor.' : 'Aquí verás cada pago que te haga el administrador.')]));
+    ])) : [state.periodL !== 'todo' ? emptyRow(5, 'No hay pagos en estas fechas', 'Elige otro periodo arriba, o «Todo» para verlos todos.') : emptyRow(5, 'Aún no hay pagos registrados', state.isAdmin ? 'Registra arriba cada pago que le hagas a un vendedor.' : 'Aquí verás cada pago que te haga el administrador.')]));
   }
 
   function renderPerfil() {
@@ -1666,10 +1699,17 @@ tbody tr:hover td:has(.empty) { background: transparent; }
   $('fVend').addEventListener('change', (e) => { state.vend = e.target.value; pref('caja.vend', state.vend); render(); });
   $('fPeriod').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    state.period = b.dataset.p; pref('caja.period', state.period);
-    $('fPeriod').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    const k = periodKey(); state[k] = b.dataset.p;
+    if (k === 'period') pref('caja.period', state.period);
+    if (b.dataset.p === 'rango' && !state.rango[0] && !state.rango[1]) state.rango = [monthStart(today()), today()];
+    ['ventas', 'listos', 'hist'].forEach(x => delete lim[x]);
     render();
   });
+  ['fDesde', 'fHasta'].forEach((id, i) => $(id).addEventListener('change', () => {
+    state.rango[i] = $(id).value; pref('caja.rango', state.rango.join('|'));
+    ['ventas', 'listos', 'hist'].forEach(x => delete lim[x]);
+    render();
+  }));
   $('pNombre').addEventListener('input', () => { $('pNombre').dataset.dirty = '1'; });
 
   function showStatus(t) { const s = $('status'); s.textContent = t; s.hidden = !t; }
@@ -2043,9 +2083,9 @@ tbody tr:hover td:has(.empty) { background: transparent; }
   }
 
   // ---------- arranque ----------
-  state.period =['hoy', 'semana', 'mes', 'anio'].includes(pref('caja.period')) ? pref('caja.period') : 'hoy';
+  state.rango = /^[\d-]*\|[\d-]*$/.test(pref('caja.rango') || '') ? pref('caja.rango').split('|') : ['', ''];
+  state.period = ['hoy', 'semana', 'mes', 'anio', 'rango'].includes(pref('caja.period')) ? pref('caja.period') : 'hoy';
   state.vend = pref('caja.vend') || '';
-  $('fPeriod').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.p === state.period)));
   $('sFecha').value = today();
   const h0 = location.hash.slice(1);
   setTab(TABS.includes(h0) ? h0 : 'resumen');
