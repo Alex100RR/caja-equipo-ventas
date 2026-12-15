@@ -123,6 +123,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .fig.click:hover { border-color: var(--accent); }
 .fig .btn { justify-self: start; margin-top: 6px; }
 .banner.bad { background: var(--bad-soft); color: var(--bad); font-size: 0.95rem; margin: 0 20px 14px; }
+s.cobrado { color: var(--muted); font-weight: 600; text-decoration-thickness: 2px; text-decoration-color: var(--bad); }
 .sub.neg { color: var(--bad) !important; }
 .fig .s .neg { display: block; font-weight: 600; }
 a.tel { color: var(--accent); font-weight: 600; white-space: nowrap; }
@@ -403,7 +404,7 @@ tbody tr:hover td:has(.empty) { background: transparent; }
     </div>
 
     <div class="panel" id="dispPanel" hidden>
-      <div class="ph"><span>Negocios disponibles para cobrar</span> <small id="dispLbl"></small></div>
+      <div class="ph"><span>Negocios con cheque disponible</span> <small id="dispLbl"></small></div>
       <div class="tbl-wrap"><table>
         <thead><tr><th>Cliente</th><th>Teléfono</th><th>Número de deal</th><th>Fecha</th><th>Cheque disponible</th><th class="r">Broker Fee</th><th class="r" id="thDispG">Tu ganancia</th><th class="r">Por cobrar</th></tr></thead>
         <tbody id="tDisp"></tbody>
@@ -963,12 +964,12 @@ tbody tr:hover td:has(.empty) { background: transparent; }
   // Negocios que componen lo disponible para cobrar de un vendedor. Los pagos no dicen a qué venta corresponden:
   // se aplican a los cheques disponibles más antiguos primero, y lo que falta por cubrir suma justo lo disponible.
   const dispDesde = (s) => (state.chq[s.id] || {}).fecha || s.chequeFecha || s.fecha;
-  const porCobrar = (vid) => {
+  const repartoCobros = (vid) => {
     let pagado = pagadoA(vid);
     return partsOf(vid).filter(cobrable).sort((a, b) => dispDesde(a).localeCompare(dispDesde(b)) || a.fecha.localeCompare(b.fecha)).map(s => {
       const usa = Math.min(Math.max(pagado, 0), gan(s)); pagado -= usa;
       return { s, total: gan(s), falta: Math.round((gan(s) - usa) * 100) / 100 };
-    }).filter(x => x.falta > 0);
+    });
   };
   // tarjeta de Resumen que abre su lista de negocios
   const tarjetaLista = (k, hay, abierta) => {
@@ -983,12 +984,15 @@ tbody tr:hover td:has(.empty) { background: transparent; }
   });
   let dispOpen = false;
   function renderDisp(vid) {
-    const list = vid ? porCobrar(vid) : [];
+    const todos = vid ? repartoCobros(vid).filter(x => x.total > 0) : [];
+    // primero lo que falta por cobrar; debajo, lo ya cobrado (tachado), lo más reciente arriba y por tramos
+    const faltan = todos.filter(x => x.falta > 0), cobrados = todos.filter(x => !x.falta).reverse();
+    const lc = limited('cobrados', cobrados, 10, 8), list = [...faltan, ...lc.rows];
     if (!list.length) dispOpen = false;
     tarjetaLista('disp', !!list.length, dispOpen);
     $('thDispG').textContent = vid === meId() ? 'Tu ganancia' : 'Su ganancia';
-    $('dispLbl').textContent = `${list.length} ${list.length === 1 ? 'negocio' : 'negocios'} · ${money(sum(list, x => x.falta))}`;
-    $('tDisp').replaceChildren(...list.map(({ s, total, falta }) => el('tr', {}, [
+    $('dispLbl').textContent = `${faltan.length} por cobrar · ${money(sum(faltan, x => x.falta))}${cobrados.length ? ` · ${cobrados.length} ya ${cobrados.length === 1 ? 'cobrado' : 'cobrados'}` : ''}`;
+    $('tDisp').replaceChildren(...[...list.map(({ s, total, falta }) => el('tr', {}, [
       el('td', {}, [s.cliente || 'Sin nombre', s.nota ? el('span', { class: 'sub', text: s.nota }) : null]),
       el('td', {}, telLink(s)),
       el('td', { text: s.deal ? String(s.deal) : '—' }),
@@ -996,8 +1000,9 @@ tbody tr:hover td:has(.empty) { background: transparent; }
       el('td', { class: 'num', text: fmtDate(dispDesde(s)) }),
       el('td', { class: 'r', text: s.gananciaBruta ? money(s.gananciaBruta) : '—' }),
       el('td', { class: 'r' }, [money(total), s.reparto.length > 1 ? el('span', { class: 'sub', text: 'Venta compartida' }) : null]),
-      el('td', { class: 'r' }, [el('strong', { text: money(falta) }), falta < total ? el('span', { class: 'sub', text: `Ya cobrado ${money(total - falta)}` }) : null])
-    ])));
+      el('td', { class: 'r' }, [falta < total ? el('s', { class: 'cobrado', text: money(total) }) : null, falta && falta < total ? ' ' : null, falta ? el('strong', { text: money(falta) }) : null,
+        falta < total ? el('span', { class: 'sub', text: falta ? `Ya cobrado ${money(total - falta)}` : 'Cobrado' }) : null])
+    ])), lc.more].filter(Boolean));
   }
   alTocarTarjeta('disp', () => { dispOpen = !dispOpen; });
 
