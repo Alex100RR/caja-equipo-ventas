@@ -601,6 +601,12 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
   :is(#figPrest, #figPend) .btn { margin-top: auto; text-decoration: none; font-size: .92rem; } :is(#figPrest, #figPend) .btn::after { content: "\203A"; content: "\203A" / ""; margin-left: 6px; font-size: 1.3em; line-height: 1; }
   #figPend .btn { color: var(--warn); } #figPrest.vencido .btn { color: var(--bad); }
 
+  /* rentabilidad para la compañía: verde si deja dinero, roja si no */
+  #figRent { display: flex; flex-direction: column; gap: 4px; padding: 16px 14px 14px; border: 0; border-radius: 16px; background: var(--surface-2); }
+  #figRent .k { font-size: .92rem; line-height: 1.25; } #figRent .v { font-size: 2.2rem; line-height: 1; text-align: left; } #figRent .s { color: var(--ink); }
+  #figRent.gana { background: var(--ok-soft); } #figRent.gana .v { color: var(--ok); } #figRent.pierde { background: var(--bad-soft); } #figRent.pierde .v { color: var(--bad); }
+  #dRent { margin-top: 4px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); font-size: .84rem; }
+
 /* ---------- con ancho: las mismas piezas, repartidas ---------- */
 @media (min-width: 821px) {
   .wrap { max-width: 1160px; }
@@ -612,6 +618,7 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
 
   .figures, .figures.three { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "disp gan" "rep gan" "prest pend"; grid-template-rows: 1fr auto; gap: 16px; }
   .figures > .fig.hl { grid-area: gan; } .figures > #figDisp { grid-area: disp; } .figures > #aReportar { grid-area: rep; margin: 0; } .figures > #figPrest { grid-area: prest; } .figures > #figPend { grid-area: pend; }
+  .figures:has(> #figRent:not([hidden])) { grid-template-areas: "disp gan" "rep gan" "prest pend" "rent rent"; } .figures > #figRent { grid-area: rent; padding: 18px; }
   :is(#figPrest, #figPend) { padding: 18px 18px 14px; } :is(#figPrest, #figPend) .k { min-height: 0; }
   .fig.click:hover { box-shadow: 0 0 0 2px var(--accent); } body:has(#tabEquipo[hidden]) #figDisp.click:hover { box-shadow: none; }
   body:has(#tabEquipo:not([hidden])) .figures { grid-template-areas: "gan disp" "prest pend"; grid-template-rows: auto; }
@@ -637,6 +644,7 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
   header.top .wrap { flex-wrap: nowrap; padding-block: 0; min-height: 74px; } nav.tabs { order: 0; width: auto; margin-left: auto; align-self: stretch; overflow: visible; } .whobox { margin-left: 12px; } nav.tabs button { border-top: 3px solid transparent; }
   nav.tabs button[aria-selected="true"] { border-top-color: transparent; }
   .figures, .figures.three { grid-template-columns: 1.05fr 1.35fr 1fr 1fr; grid-template-areas: "disp gan prest pend" "rep gan prest pend"; }
+  .figures:has(> #figRent:not([hidden])) { grid-template-areas: "disp gan prest pend" "rep gan rent rent"; } .figures:has(> #figRent:not([hidden])) > #aReportar { align-self: end; }
   body:has(#tabEquipo:not([hidden])) .figures { grid-template-columns: 1.35fr 1fr 1fr 1fr; grid-template-areas: "gan disp prest pend"; }
 }
 </style>
@@ -713,6 +721,7 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
       <div class="fig" id="figDisp"><span class="k">Disponible para cobrar</span><span class="v pos" id="vDisp">—</span><span class="s" id="sDisp">&nbsp;</span><button class="btn ghost small" type="button" id="dispBtn" aria-controls="dispPanel" aria-expanded="false" hidden>Ver detalles</button></div>
       <div class="fig" id="figPrest" hidden><span class="k" id="kPrest">Dinero prestado</span><span class="v" id="vPrest">—</span><span class="s" id="sPrest">&nbsp;</span><button class="btn ghost small" type="button" id="prestBtn" aria-controls="prestPanel" aria-expanded="false" hidden>Ver detalles</button></div>
       <div class="fig alert" id="figPend"><span class="k">Pendiente · cheques en espera</span><span class="v" id="vPend">—</span><span class="s" id="sPend">&nbsp;</span><button class="btn ghost small" type="button" id="pendBtn" aria-controls="pendPanel" aria-expanded="false" hidden>Ver detalles</button></div>
+      <div class="fig" id="figRent" hidden><span class="k" id="kRent">Qué tan rentable eres para la compañía</span><span class="v" id="vRent">—</span><span class="s" id="sRent">&nbsp;</span><span class="s" id="dRent" hidden></span></div>
     </div>
 
     <div class="panel" id="dispPanel" hidden>
@@ -1504,8 +1513,41 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
     }), l.more].filter(Boolean) : [emptyRow(6, 'Sin ventas aprobadas en este periodo', 'Elige otro periodo arriba para ver más ventas.')]));
   }
 
+  // Qué tan rentable es el vendedor que no paga publicidad. Lo calcula el servidor: el gasto de publicidad no llega a los vendedores.
+  const rent = { clave: '', dato: null, pidioGasto: false };
+  async function pedirRent(clave, [a, b]) {
+    rent.clave = clave;
+    let d;
+    try {
+      const r = await fetch(`/api/rentable?desde=${a}&hasta=${b}` + (state.verComo ? '&v=' + encodeURIComponent(state.verComo) : ''), { headers: { accept: 'application/json' } });
+      if (!r.ok) throw new Error();
+      d = await r.json();
+    } catch (e) { d = { error: true }; }
+    if (rent.clave !== clave) return;   // mientras tanto cambió el periodo o el vendedor
+    rent.dato = d; render();
+    // si el gasto guardado tiene horas, se pide al servidor que lo lea de nuevo (no devuelve datos) y se vuelve a calcular
+    if (d.viejo && !rent.pidioGasto) { rent.pidioGasto = true; try { await fetch('/api/facebook'); } catch (e) { return; } if (rent.clave === clave) pedirRent(clave, [a, b]); }
+  }
+  function renderRent(range, pw) {
+    const va = state.nube && !state.isAdmin && planOf(meId()) === 'sin_publicidad';
+    if (!va) { $('figRent').hidden = true; rent.clave = ''; rent.dato = null; return; }
+    // se vuelve a pedir si cambia el periodo, el vendedor, sus ventas o el equipo, y cada diez minutos
+    const suyas = allSales().filter(s => okSale(s) && cuentaPara(s, meId()) && inRange(s, range));
+    const clave = [meId(), ...range, suyas.length, sum(suyas, brutaCia), state.profiles.filter(v => !v.baja && planOf(v.id)).length, Math.floor(Date.now() / 600e3)].join('|');
+    if (rent.clave !== clave) { if (rent.clave.split('|').slice(0, 3).join() !== clave.split('|').slice(0, 3).join()) rent.dato = null; pedirRent(clave, range); }
+    const d = rent.dato, f = $('figRent');
+    f.hidden = !!d && d.aplica === false;
+    f.classList.toggle('gana', !!d && d.neto >= 0); f.classList.toggle('pierde', !!d && d.neto < 0);
+    $('kRent').textContent = `Qué tan rentable eres para la compañía ${pw}`;
+    $('vRent').textContent = d && d.aplica ? (d.neto > 0 ? '+' : '') + money(d.neto) : '—';
+    $('sRent').textContent = !d ? 'Calculando…' : d.error ? 'No se pudo calcular. Se intenta de nuevo en unos minutos.' : d.neto < 0 ? 'Lo que has dejado a la compañía aún no cubre tu parte de la publicidad' : 'Lo que has dejado a la compañía, después de restar tu parte de la publicidad';
+    const x = d && state.realAdmin && d.detalle;
+    $('dRent').hidden = !x;
+    $('dRent').textContent = x ? `Solo el administrador ve esta línea: dejó ${money(x.bruta)} − su parte ${money(x.parte)} (publicidad ${money(x.gasto)} ÷ ${x.vendedores} vendedores)` : '';
+  }
   function renderResumen() {
     const range = periodRange(); const pw = periodWord();
+    renderRent(range, pw);
     const mine = allVentas().filter(inScope);
     const inP = mine.filter(s => inRange(s, range));
     const listos = readyCheques();
