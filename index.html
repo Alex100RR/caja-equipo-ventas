@@ -774,9 +774,9 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
         <div><span class="k">Ganancia de la compañía después de anuncios</span><span class="v" id="fbNeta">—</span><span class="s" id="fbNetaS">&nbsp;</span></div>
       </div>
       <div id="fbDet" hidden>
-        <div class="ph">Por portafolio</div>
+        <div class="ph" id="fbPTit">Por portafolio</div>
         <div class="tbl-wrap"><table>
-          <thead><tr><th>Portafolio</th><th class="r">Gasto</th><th class="r">Hoy</th><th class="r">Ayer</th><th class="r">Parte del gasto</th></tr></thead>
+          <thead><tr><th id="thFbP">Portafolio</th><th class="r">Gasto</th><th class="r">Hoy</th><th class="r">Ayer</th><th class="r">Parte del gasto</th></tr></thead>
           <tbody id="tFbP"></tbody>
         </table></div>
         <div class="ph">Gasto por día</div>
@@ -1163,8 +1163,11 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
     $('fbDet').hidden = !api; $('fbBtn').hidden = api || fbConf === true; $('fbSync').hidden = !api && fbConf !== true;
     $('fbSync').disabled = fbSyncing; $('fbSync').textContent = fbSyncing ? 'Actualizando…' : 'Actualizar ahora';
     if (!api) return;
-    const por = {}, dias = {}, nom = (r) => r.p || 'Importado a mano';
-    state.fbE.cuentas.forEach(c => { if (c.ok) (por[c.p] = por[c.p] || { g: 0, h: 0, a: 0, t: new Set() }).t.add(c.n); });
+    // con un solo portafolio lo útil es ver cada cuenta publicitaria; con varios, cada portafolio y debajo sus cuentas
+    const ctas = state.fbE.cuentas.filter(c => c.ok), uno = new Set([...ctas.map(c => c.p), ...state.fbApi.map(r => r.p)]).size < 2;
+    const por = {}, dias = {}, nom = (r) => (uno ? r.t : r.p) || 'Importado a mano';
+    $('fbPTit').textContent = uno ? 'Por cuenta publicitaria' + (ctas.length ? ' de ' + ctas[0].p : '') : 'Por portafolio'; $('thFbP').textContent = uno ? 'Cuenta' : 'Portafolio';
+    ctas.forEach(c => { const k = uno ? c.n : c.p; (por[k] = por[k] || { g: 0, h: 0, a: 0, t: new Set() }).t.add(c.n); });
     all.forEach(r => {
       const x = por[nom(r)] = por[nom(r)] || { g: 0, h: 0, a: 0, t: new Set() }, g = fbIn(r, range);
       x.g += g; x.h += fbIn(r, [hoy, hoy]); x.a += fbIn(r, [ayer, ayer]); if (r.t) x.t.add(r.t);
