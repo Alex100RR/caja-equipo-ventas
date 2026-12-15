@@ -445,6 +445,7 @@ body:has(#tabEquipo:not([hidden])) #aReportar { display: none; }
 .panel .body.chart { padding-top: 18px; }
 .banner.bad { margin: 14px 0 0; }
 .ventas-search { padding: 14px 0 4px; } .ventas-search input { max-width: none; }
+#fbDet > .ph { font-family: var(--display); font-size: 1.12rem; font-weight: 700; padding: 26px 0 8px; border-bottom: 1px solid var(--line); } #tFbD td.fbps { display: flex; flex-wrap: wrap; flex: 1 1 100%; gap: 2px 16px; color: var(--muted); } #tFbD td.fbps::before { content: none; } #tFbD td.fbps b { font-weight: 600; color: var(--ink); }
 .fb-bar { padding: 14px 0; } .mini { border-top: 0; } .mini > div { padding: 12px 0; } .mini > div + div { padding-left: 16px; border-left: 1px solid var(--line); }
 .mini .k { text-transform: none; letter-spacing: 0; }
 .rank { padding: 6px 0 0; gap: 0; } .rank li { border-radius: 0; padding: 10px 0; } .rank li.me { background: none; }
@@ -479,9 +480,9 @@ td.card-title { order: -3; flex: 1 1 calc(100% - var(--m) - 14px); font-size: 1.
 td.card-title::before { content: none; }
 td.card-title .sub { display: block; margin: 0; font-size: var(--t2); font-weight: 500; }
 /* el dinero del renglón, con su nombre debajo */
-:is(#tDisp, #tPrest) td:nth-child(8), #tPend td:nth-child(7), #tPorVend td:nth-child(3), #tPorVendFoot td:nth-child(3), #tVendV td:nth-child(5), #tVentas td:nth-child(6), :is(#tListos, #tEspera, #tHist) td:nth-child(5), #tSaldos td:nth-child(3), #tPagos td:nth-child(4), :is(#tFb, #tFbFoot) td:nth-child(2) {
+:is(#tDisp, #tPrest) td:nth-child(8), #tPend td:nth-child(7), #tPorVend td:nth-child(3), #tPorVendFoot td:nth-child(3), #tVendV td:nth-child(5), #tVentas td:nth-child(6), :is(#tListos, #tEspera, #tHist) td:nth-child(5), #tSaldos td:nth-child(3), #tPagos td:nth-child(4), :is(#tFb, #tFbFoot, #tFbP, #tFbD) td:nth-child(2) {
   order: -2; flex: 0 0 var(--m); text-align: right; font-size: 1.15rem; line-height: 1.3; font-weight: 700; color: var(--ink); }
-:is(#tDisp, #tPrest) td:nth-child(8)::before, #tPend td:nth-child(7)::before, #tPorVend td:nth-child(3)::before, #tPorVendFoot td:nth-child(3)::before, #tVendV td:nth-child(5)::before, #tVentas td:nth-child(6)::before, :is(#tListos, #tEspera, #tHist) td:nth-child(5)::before, #tSaldos td:nth-child(3)::before, #tPagos td:nth-child(4)::before, :is(#tFb, #tFbFoot) td:nth-child(2)::before { content: none; }
+:is(#tDisp, #tPrest) td:nth-child(8)::before, #tPend td:nth-child(7)::before, #tPorVend td:nth-child(3)::before, #tPorVendFoot td:nth-child(3)::before, #tVendV td:nth-child(5)::before, #tVentas td:nth-child(6)::before, :is(#tListos, #tEspera, #tHist) td:nth-child(5)::before, #tSaldos td:nth-child(3)::before, #tPagos td:nth-child(4)::before, :is(#tFb, #tFbFoot, #tFbP, #tFbD) td:nth-child(2)::before { content: none; }
 :is(#tDisp, #tPrest) td:nth-child(8)::after, #tPend td:nth-child(7)::after, #tPorVend td:nth-child(3)::after, #tPorVendFoot td:nth-child(3)::after, #tVendV td:nth-child(5)::after, #tSaldos td:nth-child(3)::after { content: attr(data-label); display: block; font-size: var(--t1); line-height: 1.25; font-weight: 500; color: var(--muted); }
 #tVendV td:nth-child(5) .sub { display: block; margin: 0; font-weight: 500; font-size: var(--t1); color: var(--muted); }
 #tVentas tr { --m: 140px; } @media (min-width: 821px) { tr, #tVentas tr { --m: 210px; } } #tVentas td:nth-child(6) .sub { display: block; margin: 2px 0 0; }
@@ -764,13 +765,26 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
     </div>
 
     <div class="panel" id="fbPanel" hidden>
-      <div class="ph"><span>Publicidad en Facebook <small id="fbLbl">hoy</small></span><label class="btn ghost small" for="fbFile" id="fbBtn">Importar CSV de Facebook</label></div>
+      <div class="ph"><span>Publicidad en Facebook <small id="fbLbl">hoy</small></span><label class="btn ghost small" for="fbFile" id="fbBtn">Importar CSV de Facebook</label><button class="btn ghost small" type="button" id="fbSync" hidden>Actualizar ahora</button></div>
       <input type="file" id="fbFile" accept=".csv,text/csv,text/plain" class="vh" aria-label="Importar CSV de Facebook">
       <div class="fb-bar" id="fbBar"><span class="msg" id="fbMsg"></span><span id="fbActs"></span></div>
       <div class="mini" id="fbMini">
         <div><span class="k">Gasto en anuncios</span><span class="v" id="fbGasto">—</span><span class="s" id="fbGastoS">&nbsp;</span></div>
         <div><span class="k">Costo por venta</span><span class="v" id="fbCpv">—</span><span class="s" id="fbCpvS">&nbsp;</span></div>
         <div><span class="k">Ganancia de la compañía después de anuncios</span><span class="v" id="fbNeta">—</span><span class="s" id="fbNetaS">&nbsp;</span></div>
+      </div>
+      <div id="fbDet" hidden>
+        <div class="ph">Por portafolio</div>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Portafolio</th><th class="r">Gasto</th><th class="r">Hoy</th><th class="r">Ayer</th><th class="r">Parte del gasto</th></tr></thead>
+          <tbody id="tFbP"></tbody>
+        </table></div>
+        <div class="ph">Gasto por día</div>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Día</th><th class="r">Gasto</th><th></th></tr></thead>
+          <tbody id="tFbD"></tbody>
+        </table></div>
+        <div class="ph">Por campaña</div>
       </div>
       <div class="tbl-wrap"><table>
         <thead><tr><th>Campaña</th><th class="r">Gasto</th><th class="r">Parte del gasto</th></tr></thead>
@@ -980,7 +994,7 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
   // ---------- estado ----------
   const state = {
     uid: null, isAdmin: false, profiles: [], planes: {}, tarifas: { ...DEFAULT_TARIFAS },
-    ventasPorVend: {}, aprob: {}, chq: {}, pagos: [], fb: {}, vend: '', period: 'hoy', periodL: 'todo', rango: ['', ''], tab: 'resumen', ready: false,
+    ventasPorVend: {}, aprob: {}, chq: {}, pagos: [], fb: {}, fbApi: [], fbE: null, vend: '', period: 'hoy', periodL: 'todo', rango: ['', ''], tab: 'resumen', ready: false,
     entered: false, realAdmin: false, verComo: '', loaded: false, slow: false, loginBlock: '', loginTry: '', meName: ''
   };
   let db = null, user = null;
@@ -1073,7 +1087,7 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
   }
   // etiqueta cada celda con su encabezado, para la vista de teléfono
   // en teléfono, una celda de cada fila hace de título de la tarjeta y las celdas vacías ("—") no se muestran
-  const TITLE_COL = { tPend: 0, tDisp: 0, tPrest: 0, tPorVend: 0, tVendV: 1, tVentas: 1, tListos: 2, tEspera: 2, tHist: 2, tSaldos: 0, tPagos: 1, tFb: 0, tVend: 0, tAnt: 0 };
+  const TITLE_COL = { tPend: 0, tDisp: 0, tPrest: 0, tPorVend: 0, tVendV: 1, tVentas: 1, tListos: 2, tEspera: 2, tHist: 2, tSaldos: 0, tPagos: 1, tFb: 0, tFbP: 0, tFbD: 0, tVend: 0, tAnt: 0 };
   function labelTables() {
     document.querySelectorAll('table').forEach(t => {
       const hs = [...t.querySelectorAll('thead th')].map(h => h.textContent);
@@ -1125,7 +1139,45 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
 
   // ---------- publicidad en Facebook (solo administrador) ----------
   // cada fila: { c: campaña, i: inicio, f: fin, g: gasto }; se guardan agrupadas por mes en fbads/{AAAA-MM}
-  const fbRows = () => Object.values(state.fb).flat();
+  // Con Facebook conectado, las filas llegan solas en fbads/api-{AAAA-MM} y además traen p: portafolio, t: cuenta. Lo importado a mano solo cuenta para fechas anteriores.
+  const fbOn = () => !!(state.fbE && state.fbE.ok);
+  const fbRows = () => { const csv = Object.values(state.fb).flat(); return fbOn() ? [...csv.filter(r => r.f < state.fbE.desde), ...state.fbApi] : csv; };
+  let fbConf = null, fbSyncing = false;   // fbConf: false si en el servidor falta la clave de Facebook
+  async function fbSync(aMano) {
+    if (fbSyncing || !state.nube || !state.realAdmin) return;
+    fbSyncing = true; render();
+    let nota = null;
+    try {
+      for (let n = 0; n < 8; n++) {
+        const r = await nubePost('/api/facebook'), j = await r.json();
+        if (!r.ok) throw new Error(j && j.error || 'el servidor no respondió');
+        fbConf = j.configurado;
+        if (aMano && j.reciente) nota = ['Ya está al día: se actualizó hace menos de un minuto.', false];
+        if (!j.falta) break;
+      }
+    } catch (e) { if (aMano) nota = ['No se pudo actualizar: ' + (e && e.message || 'error desconocido') + '.', true]; }
+    fbSyncing = false; fbNote = nota; render();
+  }
+  function renderFbDet(all, range, tot, pw) {
+    const api = fbOn(), hoy = today(), ayer = addDays(hoy, -1);
+    $('fbDet').hidden = !api; $('fbBtn').hidden = api || fbConf === true; $('fbSync').hidden = !api && fbConf !== true;
+    $('fbSync').disabled = fbSyncing; $('fbSync').textContent = fbSyncing ? 'Actualizando…' : 'Actualizar ahora';
+    if (!api) return;
+    const por = {}, dias = {}, nom = (r) => r.p || 'Importado a mano';
+    state.fbE.cuentas.forEach(c => { if (c.ok) (por[c.p] = por[c.p] || { g: 0, h: 0, a: 0, t: new Set() }).t.add(c.n); });
+    all.forEach(r => {
+      const x = por[nom(r)] = por[nom(r)] || { g: 0, h: 0, a: 0, t: new Set() }, g = fbIn(r, range);
+      x.g += g; x.h += fbIn(r, [hoy, hoy]); x.a += fbIn(r, [ayer, ayer]); if (r.t) x.t.add(r.t);
+      if (g > 0 && r.i === r.f) { const d = dias[r.i] = dias[r.i] || {}; d[nom(r)] = (d[nom(r)] || 0) + r.g; }
+    });
+    $('tFbP').replaceChildren(...Object.entries(por).sort((a, b) => b[1].g - a[1].g || a[0].localeCompare(b[0])).map(([p, x]) => el('tr', {}, [
+      el('td', {}, [el('strong', { text: p }), x.t.size && !(x.t.size === 1 && x.t.has(p)) ? el('span', { class: 'sub', text: [...x.t].join(' · ') }) : null]),
+      el('td', { class: 'r', text: money(x.g) }), el('td', { class: 'r', text: money(x.h) }), el('td', { class: 'r', text: money(x.a) }), el('td', { class: 'r', text: tot ? Math.round(x.g / tot * 100) + '%' : '0%' })])));
+    const lista = Object.entries(dias).sort((a, b) => b[0].localeCompare(a[0])), { rows, more } = limited('fbD', lista, 14, 3);
+    $('tFbD').replaceChildren(...(lista.length ? [...rows.map(([d, x]) => { const ps = Object.entries(x).sort((a, b) => b[1] - a[1]); return el('tr', {}, [
+      el('td', { text: d === hoy ? 'Hoy' : d === ayer ? 'Ayer' : fmtDate(d) }), el('td', { class: 'r', text: money(ps.reduce((s, [, g]) => s + g, 0)) }), el('td', { class: 'fbps' }, ps.map(([p, g]) => el('span', {}, [p + ' ', el('b', { text: money(g) })])))]); }), ...(more ? [more] : [])]
+      : [emptyRow(3, `Sin gasto ${pw}`, 'Prueba con otro periodo.')]));
+  }
   const daysIn = (a, b) => diffDays(b, a) + 1;
   // gasto de una fila dentro de un rango: si la fila cubre varios días se reparte parejo por día
   const fbIn = (r, [a, b]) => { const x = r.i > a ? r.i : a, y = r.f < b ? r.f : b; return x > y ? 0 : r.g * daysIn(x, y) / daysIn(r.i, r.f); };
@@ -1134,11 +1186,12 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
     $('fbPanel').hidden = !state.isAdmin;
     if (!state.isAdmin) return;
     $('fbLbl').textContent = pw;
-    const all = fbRows();
+    const all = fbRows(), conectado = fbOn();
     const by = {};
     all.forEach(r => { const g = fbIn(r, range); if (g > 0) by[r.c] = (by[r.c] || 0) + g; });
     const list = Object.entries(by).map(([c, g]) => ({ c, g })).sort((a, b) => b.g - a.g);
     const tot = sum(list, r => r.g);
+    renderFbDet(all, range, tot, pw);
     const okP = allSales().filter(s => okSale(s) && inRange(s, range));
     const mia = sum(okP, s => s.gananciaBruta - (Number(s.prestamoInterno) || 0) - sum(s.reparto, r => aprobShare(s, r.vendedorId)));
     $('fbMini').hidden = !all.length;
@@ -1150,7 +1203,15 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
     $('fbNetaS').textContent = `Ganancia de la compañía sin préstamos internos ${money(mia)} − anuncios ${money(tot)}`;
     // barra: vista previa del archivo, aviso, o de qué fechas hay datos
     const acts = $('fbActs');
-    if (fbDraft) {
+    if (conectado || fbConf) {
+      const E = state.fbE || {}, malas = [...(E.errores || []), ...(E.cuentas || []).filter(c => c.error).map(c => `${c.n}: ${c.error}`)];
+      const cuando = E.ok ? new Date(E.ok).toLocaleString('es', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '', n = (E.cuentas || []).filter(c => c.ok).length;
+      acts.replaceChildren();
+      if (fbNote) formMsg('fbMsg', fbNote[0], fbNote[1]);
+      else if (malas.length) formMsg('fbMsg', `${cuando ? `Último gasto leído: ${cuando}. ` : ''}Revisa la conexión con Facebook: ${malas.join('; ')}.`, true);
+      else if (cuando) formMsg('fbMsg', `Conectado con Facebook. Actualizado: ${cuando}, ${n} ${n === 1 ? 'cuenta publicitaria' : 'cuentas publicitarias'}. Se actualiza solo cada mañana y al abrir la app. Solo tú ves esta sección.`);
+      else formMsg('fbMsg', fbSyncing ? 'Leyendo el gasto de tus cuentas desde enero. Puede tardar un par de minutos…' : 'La clave funciona, pero no tiene ninguna cuenta publicitaria asignada. Asígnalas al usuario del sistema en Meta y toca «Actualizar ahora».');
+    } else if (fbDraft) {
       const d = fbDraft;
       formMsg('fbMsg', `${d.archivo}: ${d.campanas} ${d.campanas === 1 ? 'campaña' : 'campañas'}, del ${fmtDate(d.a)} al ${fmtDate(d.b)}, gasto total ${money(d.total)}${d.diario ? '' : ' (sin desglose por día: el gasto se reparte parejo entre los días)'}. ${d.pisa ? `Reemplaza ${d.pisa} ${d.pisa === 1 ? 'dato que ya tenías' : 'datos que ya tenías'} en esas fechas.` : ''}`);
       acts.replaceChildren(
@@ -1159,13 +1220,13 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
     } else {
       const a = all.length ? all.reduce((m, r) => r.i < m ? r.i : m, all[0].i) : '', b = all.length ? all.reduce((m, r) => r.f > m ? r.f : m, all[0].f) : '';
       if (fbNote) formMsg('fbMsg', fbNote[0], fbNote[1]);
-      else formMsg('fbMsg', all.length ? `Tienes cargado el gasto del ${fmtDate(a)} al ${fmtDate(b)}. Solo tú ves esta sección.` : 'Exporta tus campañas desde el Administrador de anuncios como archivo CSV e impórtalo aquí. Solo tú ves esta sección.');
+      else formMsg('fbMsg', all.length ? `Tienes cargado el gasto del ${fmtDate(a)} al ${fmtDate(b)}. Solo tú ves esta sección.` : (fbConf === false ? 'Falta conectar tu cuenta de Facebook: cuando la clave esté puesta en Vercel, el gasto llegará solo cada día. Mientras tanto, puedes importar un archivo CSV' : 'Exporta tus campañas desde el Administrador de anuncios como archivo CSV e impórtalo aquí') + '. Solo tú ves esta sección.');
       acts.replaceChildren(...(all.length ? [armedDelete('Borrar todo el gasto', async () => { for (const m of Object.keys(state.fb)) await db.doc('fbads/' + m).delete(); fbNote = ['Se borró el gasto cargado.', false]; })] : []));
     }
     const { rows, more } = limited('fb', list, 12, 3);
     $('tFb').replaceChildren(...(list.length ? [...rows.map(r => el('tr', {}, [
       el('td', { text: r.c }), el('td', { class: 'r', text: money(r.g) }), el('td', { class: 'r', text: Math.round(r.g / tot * 100) + '%' })])), ...(more ? [more] : [])]
-      : [emptyRow(3, all.length ? `Sin gasto ${pw}` : 'Aún no hay gasto cargado', all.length ? 'Prueba con otro periodo o importa un archivo más reciente.' : 'En el Administrador de anuncios: Informes → Exportar datos de la tabla → CSV. Si agregas el desglose por día, los números por periodo salen exactos.')]));
+      : [emptyRow(3, all.length ? `Sin gasto ${pw}` : 'Aún no hay gasto cargado', conectado ? 'Prueba con otro periodo.' : all.length ? 'Prueba con otro periodo o importa un archivo más reciente.' : 'En el Administrador de anuncios: Informes → Exportar datos de la tabla → CSV. Si agregas el desglose por día, los números por periodo salen exactos.')]));
     $('tFbFoot').replaceChildren(list.length > 1 ? el('tr', {}, [el('td', { text: 'Total' }), el('td', { class: 'r', text: money(tot) }), el('td', { class: 'r', text: '100%' })]) : '');
   }
   // --- lectura del CSV ---
@@ -2549,9 +2610,16 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
       render();
     }, () => {});
     if (state.realAdmin) db.collection('fbads').onSnapshot(snap => {
-      state.fb = Object.fromEntries(snap.docs.map(clean).map(d => [d.id, (Array.isArray(d.filas) ? d.filas : []).filter(r => r && typeof r.c === 'string' && /^\d{4}-\d\d-\d\d$/.test(r.i) && /^\d{4}-\d\d-\d\d$/.test(r.f) && r.f >= r.i && Number(r.g) > 0).map(r => ({ c: r.c, i: r.i, f: r.f, g: Number(r.g) }))]));
+      const filas = (d) => (Array.isArray(d.filas) ? d.filas : []).filter(r => r && typeof r.c === 'string' && /^\d{4}-\d\d-\d\d$/.test(r.i) && /^\d{4}-\d\d-\d\d$/.test(r.f) && r.f >= r.i && Number(r.g) > 0).map(r => ({ c: r.c, i: r.i, f: r.f, g: Number(r.g), ...(r.p ? { p: String(r.p), t: String(r.t || '') } : {}) }));
+      const docs = snap.docs.map(clean), E = docs.find(d => d.id === 'estado');
+      state.fbE = E ? { ...E, cuentas: Array.isArray(E.cuentas) ? E.cuentas : [], errores: Array.isArray(E.errores) ? E.errores : [] } : null;
+      state.fbApi = docs.filter(d => d.id.startsWith('api-')).flatMap(filas);
+      state.fb = Object.fromEntries(docs.filter(d => d.id !== 'estado' && !d.id.startsWith('api-')).map(d => [d.id, filas(d)]));
       render();
+      // al abrir la app: si la última lectura tiene más de una hora, se trae lo de hoy
+      if (fbConf === null && !fbSyncing) { if (E && E.ok && !E.falta && Date.now() - E.ok < 3600e3) fbConf = true; else fbSync(false); }
     }, () => {});
+    $('fbSync').addEventListener('click', () => fbSync(true));
     $('fbFile').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) fbPick(f); });
     let first = true;
     db.collection('vendedores').onSnapshot(snap => {

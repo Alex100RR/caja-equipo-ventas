@@ -1,0 +1,5 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "crons": [{ "path": "/api/facebook", "schedule": "0 10 * * *" }],
+  "functions": { "api/facebook.js": { "maxDuration": 60 } }
+}
