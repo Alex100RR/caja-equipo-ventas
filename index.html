@@ -652,6 +652,23 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
 body:has(#tabEquipo:not([hidden])) .fig.hl .v.neg { color: var(--bad); }
 .chart text.monto { fill: var(--ink); font-weight: 700; }
 @media (min-width: 1000px) { body:has(#tabEquipo[hidden]) #figDisp .v.larga, body:has(#tabEquipo:not([hidden])) .fig.hl .v.larga { font-size: clamp(2.6rem, 4.4vw, 3.5rem); } }
+.ficha { width: min(680px, calc(100vw - 32px)); max-height: min(86vh, 860px); padding: 0; border: 0; border-radius: 14px; background: var(--surface); color: var(--ink); box-shadow: 0 24px 70px rgba(20, 26, 51, .32); overflow: hidden; }
+.ficha[open] { display: flex; flex-direction: column; }
+.ficha::backdrop { background: rgba(20, 26, 51, .5); }
+html:has(.ficha[open]) { overflow: hidden; }
+.ficha-cab { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 16px 22px; border-bottom: 2px solid var(--ink); }
+.ficha-cab h2 { margin: 0; padding: 0; border: 0; min-width: 0; font-size: 1.4rem; overflow-wrap: anywhere; }
+.ficha-cuerpo { overflow-y: auto; overscroll-behavior: contain; padding: 4px 22px 22px; }
+.ficha section { padding: 16px 0; border-bottom: 1px solid var(--line); } .ficha section:last-child { border-bottom: 0; }
+.ficha h3 { margin: 0 0 10px; font-size: 1.05rem; }
+.ficha dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px 18px; margin: 0; }
+.ficha dt { font-size: var(--t2); color: var(--muted); } .ficha dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.ficha p.sub { margin: 0; }
+.ficha-pdf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; } .ficha-pdf > span { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.ficha a.btn { text-decoration: none; }
+.ficha-pie { padding-top: 16px; }
+td.card-title .vlink { min-height: 0; color: inherit; font: inherit; text-decoration: none; } td.card-title .vlink:hover { text-decoration: underline; }
+@media (max-width: 820px) { .ficha dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ficha-cab, .ficha-cuerpo { padding-inline: 16px; } }
 .pdf-caja { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: var(--ctl, 50px); font-family: inherit; }
 .pdf-caja span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--body, inherit); font-weight: 500; }
 .pdf-caja span:empty { display: none; } .pdf-caja .btn { flex: none; }
@@ -1009,6 +1026,11 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   </section>
 </main>
 
+<dialog id="ficha" class="ficha" aria-labelledby="fichaTit">
+  <div class="ficha-cab"><h2 id="fichaTit"></h2><button class="btn ghost small" type="button" id="fichaX">Cerrar</button></div>
+  <div class="ficha-cuerpo" id="fichaCuerpo"></div>
+</dialog>
+
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -1137,6 +1159,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     renderEquipo();
     renderPerfil();
     renderPagos();   // termina con labelTables(), que etiqueta todas las tablas
+    renderFicha();
   }
   // etiqueta cada celda con su encabezado, para la vista de teléfono
   // en teléfono, una celda de cada fila hace de título de la tarjeta y las celdas vacías ("—") no se muestran
@@ -1774,6 +1797,50 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     return b;
   }
 
+  // ---------- ficha de una venta: ventana con toda su información y su PDF ----------
+  const quien = (id) => { const p = id && state.profiles.find(p => p.cuenta === id) || id && profileById(id); return p ? p.nombre || '' : ''; };
+  let fichaId = null;
+  const abrirFicha = (s) => { fichaId = s.id; renderFicha(); if (!$('ficha').open) $('ficha').showModal(); $('fichaCuerpo').scrollTop = 0; };
+  // el renglón entero abre la ficha, menos sus botones, enlaces y casillas, y menos si se está seleccionando texto
+  const abreFicha = (s) => ({ class: 'abre', onclick: (e) => { if (!e.target.closest('button, a, input, label, .num-cheque') && !String(getSelection())) abrirFicha(s); } });
+  const nombreFicha = (s) => el('button', { class: 'vlink', type: 'button', text: s.cliente || 'Sin nombre', 'aria-haspopup': 'dialog', onclick: () => abrirFicha(s) });
+  function renderFicha() {
+    const d = $('ficha'), s = fichaId && allSales().find(x => x.id === fichaId);
+    if (!s) { fichaId = null; if (d.open) d.close(); return; }
+    const c = state.chq[s.id] || {}, cuenta = okSale(s) || waiting(s), pi = Number(s.prestamoInterno) || 0, pd = Number(s.prestamoDealer) || 0, e = chqEst(s), quienReg = quien(s.registradoPor);
+    const dato = (k, v) => v == null || v === '' || v === '—' ? null : el('div', {}, [el('dt', { text: k }), el('dd', {}, v)]);
+    const grupo = (titulo, datos) => { const l = datos.filter(Boolean); return l.length ? el('section', {}, [el('h3', { text: titulo }), el('dl', {}, l)]) : null; };
+    const pill = (cl, text) => el('span', { class: 'pill ' + cl, text });
+    $('fichaTit').textContent = s.cliente || 'Sin nombre';
+    const editar = state.isAdmin || (esMia(s) && !okSale(s));
+    $('fichaCuerpo').replaceChildren(...[
+      grupo('Venta', [
+        dato('Estado', cancelada(s) ? pill('bad', 'Cancelada') : okSale(s) ? pill('', 'Aprobada') : waiting(s) ? pill('warn', 'Por aprobar') : pill('bad', 'Rechazada')),
+        dato('Fecha', fmtDate(s.fecha)), dato('Número de deal', s.deal && String(s.deal)), dato('Número de stock', s.stock && String(s.stock)), dato('Teléfono', telLink(s)),
+        dato('Registrada', fmtDate(regDate(s)) + (quienReg ? ' por ' + quienReg : '')), dato('Nota', s.nota)]),
+      el('section', {}, [el('h3', { text: 'PDF' }), state.nube && s.pdf
+        ? el('div', { class: 'ficha-pdf' }, [el('span', { text: s.pdf.n || 'documento.pdf' }), el('div', { class: 'row-actions' }, [
+          el('a', { class: 'btn small', href: pdfUrl(s), target: '_blank', rel: 'noopener', text: 'Abrir PDF' }), el('a', { class: 'btn ghost small', href: pdfUrl(s), download: s.pdf.n || 'documento.pdf', text: 'Descargar' })])])
+        : el('p', { class: 'sub', text: 'Esta venta no tiene PDF.' + (state.nube && editar ? ' Toca Editar para añadirlo.' : '') })]),
+      grupo('Ganancia', [
+        dato('Broker Fee', s.gananciaBruta ? money(s.gananciaBruta) : ''),
+        ...(cuenta ? s.reparto.map(r => dato(vendName(r.vendedorId) + (r.vendedorId === meId() ? ' (tú)' : ''), money(shareOf(s, r.vendedorId)))) : [dato('Vendedores', names(s))]),
+        cuenta && state.isAdmin && s.gananciaBruta ? dato('Compañía', money(brutaCia(s))) : null]),
+      grupo('Préstamo', pi || pd ? [
+        pd ? dato('Del dealer', money(pd)) : null, pi ? dato('Interno', money(pi)) : null,
+        pi ? dato('Estado del interno', c.prestamoSaldado ? pill('', 'Pagado') : pill(prestVencido(s) ? 'bad' : 'warn', 'Por pagar')) : null,
+        pi && !c.prestamoSaldado ? dato('Plazo para pagarlo', 'hasta el ' + fmtDate(limitePrest(s))) : null] : [dato('Tipo', 'Sin préstamo')]),
+      estadoDe(s) === 'rechazada' ? null : grupo('Cheque', [
+        dato('Estado', e === 'cobrado' ? pill('', 'Disponible') : e === 'rebotado' ? pill('bad', 'Cancelado') : pill('warn', 'En espera')),
+        dato('Número de cheque', numCheque(s)), e !== 'pendiente' && chqCuando(s) ? dato(numCheque(s) && s.chequeRecibido ? 'Recibido el' : 'Declarado el', fmtDate(chqCuando(s))) : null]),
+      editar ? el('div', { class: 'ficha-pie' }, el('button', { class: 'btn ghost', type: 'button', text: 'Editar venta', onclick: () => { d.close(); if (state.tab !== 'ventas') setTab('ventas'); startEdit(s); } })) : null
+    ].filter(Boolean));
+  }
+  $('fichaX').addEventListener('click', () => $('ficha').close());
+  $('ficha').addEventListener('close', () => { fichaId = null; });
+  // tocar fuera de la ventana también la cierra
+  $('ficha').addEventListener('mousedown', (e) => { if (e.target === $('ficha')) $('ficha').close(); });
+
   let ventasVistas = [];
   function renderVentas() {
     syncSaleForm();
@@ -1797,9 +1864,9 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     $('tVentas').replaceChildren(...(list.length ? [...lv.rows.map(s => {
       const total = sum(s.reparto, r => shareOf(s, r.vendedorId));
       const bad = !okSale(s) && !waiting(s) || okSale(s) && chqEst(s) === 'rebotado';
-      return el('tr', {}, [
+      return el('tr', abreFicha(s), [
         el('td', { class: 'num', text: fmtDate(s.fecha) }),
-        el('td', {}, [s.cliente || '—', el('span', { class: 'sub', text: [s.telefono, s.deal && 'Deal ' + s.deal, s.stock && 'Stock ' + s.stock, numCheque(s) && 'Cheque No. ' + numCheque(s)].filter(Boolean).join(' · ') }), s.nota ? el('span', { class: 'sub', text: s.nota }) : null, pdfLink(s)]),
+        el('td', {}, [nombreFicha(s), el('span', { class: 'sub', text: [s.telefono, s.deal && 'Deal ' + s.deal, s.stock && 'Stock ' + s.stock, numCheque(s) && 'Cheque No. ' + numCheque(s)].filter(Boolean).join(' · ') }), s.nota ? el('span', { class: 'sub', text: s.nota }) : null, pdfLink(s)]),
         el('td', {}, s.reparto.map(r => el('span', { style: 'display:block;white-space:nowrap', text: `${vendName(r.vendedorId)}${r.vendedorId === meId() ? ' (tú)' : ''} · ${money(shareOf(s, r.vendedorId))}` }))),
         el('td', { class: 'r' }, s.prestamoInterno > 0 || s.prestamoDealer > 0 ? [
           s.prestamoInterno > 0 ? el('div', {}, [money(s.prestamoInterno), el('span', { class: 'sub', text: 'Interno' + ((state.chq[s.id] || {}).prestamoSaldado ? ' · pagado' : ' · por pagar') }),
@@ -1883,7 +1950,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   }
   function hojasDeVentas() {
     const lista = ventasVistas.slice().sort((a, b) => b.fecha.localeCompare(a.fecha) || (Number(b.creado) || 0) - (Number(a.creado) || 0));
-    const cuenta = (s) => okSale(s) || waiting(s), quien = (id) => { const p = id && state.profiles.find(p => p.cuenta === id) || id && profileById(id); return p ? p.nombre || '' : ''; };
+    const cuenta = (s) => okSale(s) || waiting(s);
     const estado = (s) => cancelada(s) ? 'Cancelada' : ({ aprobada: 'Aprobada', pendiente: 'Por aprobar', rechazada: 'Rechazada' })[estadoDe(s)] || estadoDe(s);
     const cheque = (s) => estadoDe(s) === 'rechazada' ? '' : ({ cobrado: 'Disponible', rebotado: 'Cancelado' })[chqEst(s)] || 'En espera';
     const pi = (s) => Number(s.prestamoInterno) || 0, pd = (s) => Number(s.prestamoDealer) || 0;
@@ -2093,7 +2160,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     return [
       el('td', {}, [s.deal ? String(s.deal) : '—', s.stock ? el('span', { class: 'sub', text: 'Stock ' + s.stock }) : null, numCheque(s) ? el('span', { class: 'sub', text: 'Cheque No. ' + numCheque(s) }) : null, pdfLink(s)]),
       el('td', { text: s.gananciaBruta ? money(s.gananciaBruta) : '—' }),
-      el('td', { text: s.cliente || '—' }),
+      el('td', {}, nombreFicha(s)),
       el('td', { class: 'num', text: fmtDate(s.fecha) }),
       el('td', { class: 'r', text: money(s.monto) }),
       el('td', { text: names(s) })
@@ -2183,7 +2250,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     const ll = limited('listos', listos, 15, 7);
     $('tListos').replaceChildren(...(listos.length ? [...ll.rows.map(s => {
       const f = chqDate(s), d = diffDays(t, f);
-      const row = el('tr', {}, chqCells(s));
+      const row = el('tr', abreFicha(s), chqCells(s));
       row.children[3].append(el('span', { class: 'sub', text: d === 0 ? 'desde hoy' : `hace ${d} ${d === 1 ? 'día' : 'días'}` }));
       row.append(el('td', { class: 'acts' }, state.isAdmin ? chqOpen === s.id ? cajaNumero(s) : el('div', { class: 'row-actions' }, [
         el('button', { class: 'btn small', type: 'button', text: 'Disponible para cobrar', onclick: () => { if (!chqBusy) abrirNumero(s); } }),
@@ -2195,14 +2262,14 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
 
     $('tEspera').replaceChildren(...(espera.length ? espera.map(s => {
       const d = diffDays(chqDate(s), t);
-      const row = el('tr', {}, chqCells(s));
+      const row = el('tr', abreFicha(s), chqCells(s));
       row.append(el('td', {}, el('span', { class: 'pill ' + (d <= 3 ? 'warn' : 'mute'), text: d === 1 ? 'Mañana' : `En ${d} días` })));
       return row;
     }) : [emptyRow(7, 'Sin cheques posfechados', null)]));
 
     const lh = limited('hist', hist, 15, 9);
     $('tHist').replaceChildren(...(hist.length ? [...lh.rows.map(s => {
-      const row = el('tr', {}, chqCells(s));
+      const row = el('tr', abreFicha(s), chqCells(s));
       row.append(el('td', { class: 'num', ...(numCheque(s) && s.chequeRecibido ? { 'data-nombre': 'Cheque recibido el' } : {}), text: fmtDate(chqCuando(s) || chqDate(s)) }));
       const debe = chqEst(s) === 'cobrado' && debePrestamo(s), saldo = chqEst(s) === 'cobrado' && Number(s.prestamoInterno) > 0 && !debe;
       row.append(el('td', {}, [el('span', { class: 'pill ' + (chqEst(s) === 'rebotado' ? 'bad' : debe ? 'warn' : ''), text: chqEst(s) === 'rebotado' ? 'Cancelado' : debe ? 'Préstamo interno por pagar' : 'Disponible para cobrar' }),
