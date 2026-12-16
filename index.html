@@ -2489,7 +2489,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   function renderPagos() {
     $('payPanel').hidden = !state.isAdmin;
     // un miembro anterior solo sigue en la lista de saldos si tiene ventas o pagos
-    const vs = sortedProfiles().filter(v => soyBdc() ? v.id === meId() : (v.baja ? false : planOf(v.id)) || partsOf(v.id).length || pagadoA(v.id));
+    const vs = sortedProfiles().filter(v => !state.isAdmin ? v.id === meId() : (v.baja ? false : planOf(v.id)) || partsOf(v.id).length || pagadoA(v.id));
     if (state.isAdmin) {
       const g = $('gVend'); const cur = g.value || state.vend;
       g.replaceChildren(...(vs.length ? vs.map(v => el('option', { value: v.id, text: `${v.nombre || 'Sin nombre'} · disponible ${money(disponibleDe(v.id))}` })) : [el('option', { value: '', text: 'Aún no hay vendedores' })]));

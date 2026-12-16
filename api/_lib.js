@@ -103,6 +103,14 @@ const aprobBdc = (mine) => (a) => {
   return { ...resto, reparto: Object.fromEntries(Object.entries(reparto || {}).filter(([id]) => mine.has(id))) };
 };
 
+// A un vendedor le llegan los montos aprobados de las ventas en las que participa; de las demás, solo el estado.
+// (Las aprobaciones muy antiguas, sin reparto, no dicen de quién son: tampoco llevan el monto.)
+const aprobVend = (mine) => (a) => {
+  if (!a || typeof a !== 'object' || Object.keys(a.reparto || {}).some(id => mine.has(id))) return a;
+  const { reparto, ganancia, ...resto } = a;
+  return { ...resto, reparto: {} };
+};
+
 // Lo que un usuario puede leer de un documento: el documento, una versión recortada, o null.
 export function visible(user, ctx, path, data) {
   if (user.isAdmin) return data;
@@ -117,6 +125,7 @@ export function visible(user, ctx, path, data) {
       return cadaUna({ ...data, lote: Object.fromEntries(Object.entries(data.lote).filter(([, v]) => v && typeof v === 'object' && participa(v, seg[1], ctx.mine))) }, ventaBdc(ctx.mine));
     }
   }
+  if (seg[0] === 'aprobaciones') return cadaUna(data, aprobVend(ctx.mine));
   if (seg[0] === 'cargos') return ctx.mine.has(seg[1]) ? data : null;   // cada quien ve solo la publicidad que le cobran a él
   if (seg[0] === 'pagos') return ctx.mine.has(data.vendedorId) ? data : null;
   if (seg[0] === 'vendedores' && seg.length === 2) {
