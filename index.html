@@ -883,6 +883,10 @@ body:has(#tabEquipo:not([hidden])) .fig.hl .v.neg { color: var(--bad); }
 
   <!-- CHEQUES -->
   <section data-view="cheques" class="view" hidden>
+    <div class="ventas-search">
+      <input type="search" id="chqQ" placeholder="Buscar por número de negocio o de stock" aria-label="Buscar la venta de un cheque" autocomplete="off" spellcheck="false">
+      <small id="chqQInfo" aria-live="polite"></small>
+    </div>
     <div class="panel">
       <div class="ph">En espera <small id="listosLbl"></small></div>
       <div class="tbl-wrap"><table>
@@ -1821,6 +1825,7 @@ body:has(#tabEquipo:not([hidden])) .fig.hl .v.neg { color: var(--bad); }
       });
     };
   }
+  $('chqQ').addEventListener('input', () => { delete lim.listos; delete lim.hist; renderCheques(); labelTables(); });
   $('ventasQ').addEventListener('input', () => { delete lim.ventas; renderVentas(); labelTables(); });
 
   // Lo que se reparte en una venta depende de su Broker Fee (gananciaBruta en los datos):
@@ -1985,7 +1990,7 @@ body:has(#tabEquipo:not([hidden])) .fig.hl .v.neg { color: var(--bad); }
 
   function chqCells(s) {
     return [
-      el('td', {}, [s.deal ? String(s.deal) : '—', numCheque(s) ? el('span', { class: 'sub', text: 'Cheque No. ' + numCheque(s) }) : null]),
+      el('td', {}, [s.deal ? String(s.deal) : '—', s.stock ? el('span', { class: 'sub', text: 'Stock ' + s.stock }) : null, numCheque(s) ? el('span', { class: 'sub', text: 'Cheque No. ' + numCheque(s) }) : null]),
       el('td', { text: s.gananciaBruta ? money(s.gananciaBruta) : '—' }),
       el('td', { text: s.cliente || '—' }),
       el('td', { class: 'num', text: fmtDate(s.fecha) }),
@@ -2055,13 +2060,17 @@ body:has(#tabEquipo:not([hidden])) .fig.hl .v.neg { color: var(--bad); }
     const t = today();
     // si llega un cambio de otra persona mientras se escribe el número, el cursor se queda donde estaba
     const act = document.activeElement, foco = act && ['chqNum', 'chqDia'].includes(act.id) ? act.id : '', cursor = foco === 'chqNum' ? [act.selectionStart, act.selectionEnd] : null;
-    const chqs = allSales().filter(s => s.metodo === 'cheque' && involves(s) && estadoDe(s) !== 'rechazada');
-    const pend = chqs.filter(s => isPend(s) && enLista(chqDate(s)));
-    const otroPer = (n, titulo, hint) => state.periodL === 'todo' ? emptyRow(n, titulo, hint) : emptyRow(n, 'No hay cheques en estas fechas', 'Elige otro periodo arriba, o «Todo» para verlos todos.');
+    // al buscar se mira en todas las fechas: lo que importa es localizar la venta
+    const q = $('chqQ').value.trim(), enPer = (f) => !!q || enLista(f);
+    const chqs = allSales().filter(s => s.metodo === 'cheque' && involves(s) && estadoDe(s) !== 'rechazada').filter(saleMatcher(q));
+    const pend = chqs.filter(s => isPend(s) && enPer(chqDate(s)));
+    const otroPer = (n, titulo, hint) => q ? emptyRow(n, 'Ninguna venta coincide aquí', null) : state.periodL === 'todo' ? emptyRow(n, titulo, hint) : emptyRow(n, 'No hay cheques en estas fechas', 'Elige otro periodo arriba, o «Todo» para verlos todos.');
     const listos = pend.filter(s => chqDate(s) <= t).sort((a, b) => chqDate(a).localeCompare(chqDate(b)));
     const espera = pend.filter(s => chqDate(s) > t).sort((a, b) => chqDate(a).localeCompare(chqDate(b)));
-    const hist = chqs.filter(s => (chqEst(s) === 'cobrado' || chqEst(s) === 'rebotado') && enLista(chqCuando(s) || chqDate(s))).sort((a, b) => chqCuando(b).localeCompare(chqCuando(a)));
-    $('histLbl').textContent = `cheques disponibles y cancelados${listaWord()} · ${hist.length}`;
+    const hist = chqs.filter(s => (chqEst(s) === 'cobrado' || chqEst(s) === 'rebotado') && enPer(chqCuando(s) || chqDate(s))).sort((a, b) => chqCuando(b).localeCompare(chqCuando(a)));
+    $('histLbl').textContent = `cheques disponibles y cancelados${q ? '' : listaWord()} · ${hist.length}`;
+    const nq = pend.length + hist.length;
+    $('chqQInfo').textContent = !q ? '' : nq ? `${nq} ${nq === 1 ? 'venta encontrada' : 'ventas encontradas'} en todas las fechas` : `Ninguna venta coincide${scopeVend() && state.isAdmin ? ` en las de ${vendName(scopeVend())}` : ''}. Revisa el número.`;
     const tot = (l) => money(sum(l, s => s.monto));
 
     const n = readyCheques().length;
@@ -2070,7 +2079,7 @@ body:has(#tabEquipo:not([hidden])) .fig.hl .v.neg { color: var(--bad); }
     $('espPanel').hidden = !espera.length;
     $('espLbl').textContent = espera.length ? `${espera.length} · ${tot(espera)}` : '';
 
-    const ll = limited('listos', listos, 15, 6);
+    const ll = limited('listos', listos, 15, 7);
     $('tListos').replaceChildren(...(listos.length ? [...ll.rows.map(s => {
       const f = chqDate(s), d = diffDays(t, f);
       const row = el('tr', {}, chqCells(s));
@@ -2090,7 +2099,7 @@ body:has(#tabEquipo:not([hidden])) .fig.hl .v.neg { color: var(--bad); }
       return row;
     }) : [emptyRow(7, 'Sin cheques posfechados', null)]));
 
-    const lh = limited('hist', hist, 15, 7);
+    const lh = limited('hist', hist, 15, 9);
     $('tHist').replaceChildren(...(hist.length ? [...lh.rows.map(s => {
       const row = el('tr', {}, chqCells(s));
       row.append(el('td', { class: 'num', ...(numCheque(s) && s.chequeRecibido ? { 'data-nombre': 'Cheque recibido el' } : {}), text: fmtDate(chqCuando(s) || chqDate(s)) }));
