@@ -674,9 +674,9 @@ td.card-title .vlink { min-height: 0; color: inherit; font: inherit; text-decora
 .pdf-caja span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--body, inherit); font-weight: 500; }
 .pdf-caja span:empty { display: none; } .pdf-caja .btn { flex: none; }
 a.pdf-ver { color: var(--link); font-weight: 600; }
-.num-cheque { display: grid; gap: 6px; max-width: 460px; text-align: left; white-space: normal; }
-.num-cheque .campos { display: flex; flex-wrap: wrap; gap: 8px 12px; }
-.num-cheque label { flex: 1 1 200px; min-width: 0; display: grid; gap: 6px; font-weight: 600; font-size: .9rem; }
+.num-cheque { display: grid; gap: 6px; max-width: 560px; text-align: left; white-space: normal; }
+.num-cheque .campos { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; }
+.num-cheque label { flex: 1 1 150px; min-width: 0; display: grid; gap: 6px; font-weight: 600; font-size: .9rem; }
 .num-cheque input { width: 100%; min-width: 0; }
 .num-cheque .sub { margin: 0; } .num-cheque .sub:empty { display: none; }
 .num-cheque .sub.neg { color: var(--bad, #c0392b); }
@@ -1828,7 +1828,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
           el('a', { class: 'btn small', href: pdfUrl(s), target: '_blank', rel: 'noopener', text: 'Abrir PDF' }), el('a', { class: 'btn ghost small', href: pdfUrl(s), download: s.pdf.n || 'documento.pdf', text: 'Descargar' })])])
         : el('p', { class: 'sub', text: 'Esta venta no tiene PDF.' + (state.nube && editar ? ' Toca Editar para añadirlo.' : '') })]),
       grupo('Ganancia', [
-        dato('Broker Fee', s.gananciaBruta ? money(s.gananciaBruta) : ''),
+        dato('Broker Fee', s.gananciaBruta ? money(s.gananciaBruta) : ''), s.antesCheque ? dato('Broker Fee antes del cheque', money(s.antesCheque.bruta)) : null,
         ...(cuenta ? s.reparto.map(r => dato(vendName(r.vendedorId) + (r.vendedorId === meId() ? ' (tú)' : ''), money(shareOf(s, r.vendedorId)))) : [dato('Vendedores', names(s))]),
         cuenta && state.isAdmin && s.gananciaBruta ? dato('Compañía', money(brutaCia(s))) : null]),
       grupo('Préstamo', pi || pd ? [
@@ -1837,7 +1837,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
         pi && !c.prestamoSaldado ? dato('Plazo para pagarlo', 'hasta el ' + fmtDate(limitePrest(s))) : null] : [dato('Tipo', 'Sin préstamo')]),
       estadoDe(s) === 'rechazada' ? null : grupo('Cheque', [
         dato('Estado', e === 'cobrado' ? pill('', 'Disponible') : e === 'rebotado' ? pill('bad', 'Cancelado') : pill('warn', 'En espera')),
-        dato('Número de cheque', numCheque(s)), e !== 'pendiente' && chqCuando(s) ? dato(numCheque(s) && s.chequeRecibido ? 'Recibido el' : 'Declarado el', fmtDate(chqCuando(s))) : null]),
+        dato('Número de cheque', numCheque(s)), numCheque(s) && s.chequeMonto ? dato('Monto del cheque', money(s.chequeMonto)) : null, e !== 'pendiente' && chqCuando(s) ? dato(numCheque(s) && s.chequeRecibido ? 'Recibido el' : 'Declarado el', fmtDate(chqCuando(s))) : null]),
       editar ? el('div', { class: 'ficha-pie' }, el('button', { class: 'btn ghost', type: 'button', text: 'Editar venta', onclick: () => { d.close(); if (state.tab !== 'ventas') setTab('ventas'); startEdit(s); } })) : null
     ].filter(Boolean));
   }
@@ -1961,10 +1961,10 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     const pi = (s) => Number(s.prestamoInterno) || 0, pd = (s) => Number(s.prestamoDealer) || 0;
     return [{
       nombre: 'Ventas',
-      cols: [['Fecha de la venta', 17, 'f'], ['Cliente', 26, 't'], ['Teléfono', 16, 't'], ['Número de deal', 16, 't'], ['Número de stock', 16, 't'], ['Broker Fee', 13, 'm'], ['Vendedores', 28, 't'], ['Reparto', 42, 't'], ['Ganancia vendedores', 20, 'm'], ['Ganancia compañía', 19, 'm'], ['Préstamo del dealer', 19, 'm'], ['Préstamo interno', 17, 'm'], ['Préstamo interno pagado', 24, 't'], ['Estado de la venta', 18, 't'], ['Cheque', 14, 't'], ['Número de cheque', 18, 't'], ['Cheque recibido o declarado', 27, 'f'], ['PDF', 28, 't'], ['Nota', 36, 't'], ['Registrada el', 14, 'f'], ['Registrada por', 20, 't']],
+      cols: [['Fecha de la venta', 17, 'f'], ['Cliente', 26, 't'], ['Teléfono', 16, 't'], ['Número de deal', 16, 't'], ['Número de stock', 16, 't'], ['Broker Fee', 13, 'm'], ['Vendedores', 28, 't'], ['Reparto', 42, 't'], ['Ganancia vendedores', 20, 'm'], ['Ganancia compañía', 19, 'm'], ['Préstamo del dealer', 19, 'm'], ['Préstamo interno', 17, 'm'], ['Préstamo interno pagado', 24, 't'], ['Estado de la venta', 18, 't'], ['Cheque', 14, 't'], ['Número de cheque', 18, 't'], ['Cheque recibido o declarado', 27, 'f'], ['Monto del cheque', 17, 'm'], ['Broker Fee antes del cheque', 27, 'm'], ['PDF', 28, 't'], ['Nota', 36, 't'], ['Registrada el', 14, 'f'], ['Registrada por', 20, 't']],
       filas: lista.map(s => [s.fecha, s.cliente, s.telefono, s.deal, s.stock, s.gananciaBruta || '', s.reparto.map(r => vendName(r.vendedorId)).join(', '), cuenta(s) ? s.reparto.map(r => `${vendName(r.vendedorId)}: ${money(shareOf(s, r.vendedorId))}`).join('; ') : '',
         cuenta(s) ? sum(s.reparto, r => shareOf(s, r.vendedorId)) : '', cuenta(s) && s.gananciaBruta ? brutaCia(s) : '', pd(s) || '', pi(s) || '', pi(s) ? ((state.chq[s.id] || {}).prestamoSaldado ? 'Sí' : 'No') : '',
-        estado(s), cheque(s), numCheque(s), chqEst(s) === 'pendiente' ? '' : chqCuando(s), s.pdf ? s.pdf.n || 'Sí' : '', s.nota, regDate(s), quien(s.registradoPor)])
+        estado(s), cheque(s), numCheque(s), chqEst(s) === 'pendiente' ? '' : chqCuando(s), numCheque(s) ? s.chequeMonto || '' : '', s.antesCheque ? s.antesCheque.bruta : '', s.pdf ? s.pdf.n || 'Sí' : '', s.nota, regDate(s), quien(s.registradoPor)])
     }, {
       nombre: 'Reparto por vendedor',
       cols: [['Fecha de la venta', 17, 'f'], ['Vendedor', 24, 't'], ['Ganancia', 13, 'm'], ['Cliente', 26, 't'], ['Número de deal', 16, 't'], ['Número de stock', 16, 't'], ['Broker Fee de la venta', 22, 'm'], ['Estado de la venta', 18, 't'], ['Cheque', 14, 't']],
@@ -2164,7 +2164,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   function chqCells(s) {
     return [
       el('td', {}, [s.deal ? String(s.deal) : '—', s.stock ? el('span', { class: 'sub', text: 'Stock ' + s.stock }) : null, numCheque(s) ? el('span', { class: 'sub', text: 'Cheque No. ' + numCheque(s) }) : null, pdfLink(s)]),
-      el('td', { text: s.gananciaBruta ? money(s.gananciaBruta) : '—' }),
+      el('td', {}, [s.gananciaBruta ? money(s.gananciaBruta) : '—', s.antesCheque ? el('span', { class: 'sub', text: 'antes ' + money(s.antesCheque.bruta) }) : null]),
       el('td', {}, nombreFicha(s)),
       el('td', { class: 'num', text: fmtDate(s.fecha) }),
       el('td', { class: 'r', text: money(s.monto) }),
@@ -2187,15 +2187,59 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   };
   const setChq = (s, estado) => ponChq(s, estado).catch(e => showStatus('No se pudo actualizar el cheque: ' + (e && e.message || 'error')));
   // declarar un cheque disponible pide su número y el día en que se recibió: primero se guardan en la venta y después se declara
-  let chqOpen = null, chqVal = '', chqDia = '', chqErr = '', chqBusy = false;
+  let chqOpen = null, chqVal = '', chqDia = '', chqMonto = '', chqErr = '', chqBusy = false;
   const ponNumero = (s, datos) => {
     const ref = db.doc(`${ventasPath(s.owner)}/${s.id}`);
     if (!s.soloLote) return ref.update(datos);
     const { id, owner, soloLote, enLote, ...venta } = s;   // venta de un lote del historial: pasa a tener documento propio
     return ref.set({ ...venta, ...datos });
   };
+  // ---------- el monto del cheque corrige el Broker Fee ----------
+  // El Broker Fee pasa a ser siempre lo que trajo el cheque. Si trajo menos, los vendedores cobran lo que digan las reglas de pago
+  // con ese Broker Fee, repartido en la misma proporción y sin subir nunca; si trajo más, cobran lo mismo.
+  // Lo que había antes queda en antesCheque, para poder deshacer.
+  function ajusteCheque(s, m) {
+    const cents = (v) => Math.round(v * 100), a = s.antesCheque;
+    const antes = a || { bruta: s.gananciaBruta, reparto: s.reparto.map(r => ({ ...r })), pagado: Object.fromEntries(s.reparto.map(r => [r.vendedorId, shareOf(s, r.vendedorId)])) };
+    const ids = antes.reparto.map(r => r.vendedorId), tiene = ids.map(id => cents(Number(antes.pagado[id]) || 0)), total = tiene.reduce((x, y) => x + y, 0);
+    let queda = total;
+    if (ids.length && antes.bruta > 0 && m < antes.bruta) {
+      // quien ya no tiene plan no tiene regla que aplicar: baja lo mismo que bajó el cheque
+      const tope = tarifaOf(ids[0]) == null ? total * m / antes.bruta : cents(capFor(ids[0], m));
+      queda = Math.min(total, Math.round(tope));
+    }
+    const partes = tiene.map(v => total ? Math.floor(v * queda / total) : 0);
+    if (partes.length) partes[0] += queda - partes.reduce((x, y) => x + y, 0);   // los centavos sueltos, al primero: la suma es exacta
+    return { antes, cambia: cents(m) !== cents(antes.bruta), baja: queda < total, pago: Object.fromEntries(ids.map((id, i) => [id, partes[i] / 100])), total: queda / 100, antesTotal: total / 100 };
+  }
+  const ponAprob = (s, reparto) => {
+    const ap = state.aprob[s.id]; if (!ap) return null;
+    const ref = db.doc('aprobaciones/' + s.id);
+    return ap.soloLote ? ref.set({ estado: ap.estado || 'aprobada', reparto, por: state.uid, cuando: Date.now() }) : ref.update({ reparto });
+  };
+  // deshacer un cheque devuelve también el Broker Fee y las ganancias que había antes de recibirlo
+  const deshacerChq = async (s) => {
+    try {
+      const a = s.antesCheque;
+      if (a) {
+        await ponNumero(s, { gananciaBruta: a.bruta, reparto: a.reparto, monto: Math.round(sum(a.reparto, r => r.monto) * 100) / 100, antesCheque: null });
+        await ponAprob(s, a.pagado);
+      }
+      await ponChq(s, 'pendiente');
+    } catch (e) { showStatus('No se pudo deshacer el cheque: ' + (e && e.message || 'error')); }
+  };
+  function avisoMonto(s) {
+    const m = Math.round(Number(chqMonto) * 100) / 100;
+    if (!(m > 0)) return '';
+    const x = ajusteCheque(s, m), b = x.antes.bruta;
+    if (!x.cambia) return 'Coincide con el Broker Fee.';
+    if (!(b > 0)) return `El Broker Fee queda en ${money(m)}.`;
+    if (m > b) return `El Broker Fee sube de ${money(b)} a ${money(m)}. Los vendedores cobran lo mismo; la diferencia queda para la compañía.`;
+    return `El Broker Fee baja de ${money(b)} a ${money(m)}. ` + (x.baja ? Object.entries(x.pago).map(([id, v]) => `${vendName(id)}: ${money(Number(x.antes.pagado[id]) || 0)} → ${money(v)}`).join(' · ') + '.' : 'Los vendedores cobran lo mismo.')
+      + ` Compañía: ${money(b - x.antesTotal)} → ${money(m - x.total)}.`;
+  }
   const abrirNumero = (s) => {
-    chqOpen = s ? s.id : null; chqVal = s && s.chequeNum ? String(s.chequeNum) : ''; chqDia = s && s.chequeRecibido || today(); chqErr = '';
+    chqOpen = s ? s.id : null; chqVal = s && s.chequeNum ? String(s.chequeNum) : ''; chqDia = s && s.chequeRecibido || today(); chqMonto = s ? String(s.chequeMonto || s.gananciaBruta || '') : ''; chqErr = '';
     renderCheques(); labelTables();
     if (s && $('chqNum')) $('chqNum').focus();
   };
@@ -2207,10 +2251,17 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     if (!chqDia) return falla('chqDia', 'Pon la fecha en que recibiste el cheque.');
     if (chqDia > today()) return falla('chqDia', 'La fecha en que recibiste el cheque no puede ser futura.');
     if (chqDia < s.fecha) return falla('chqDia', `La fecha no puede ser anterior a la venta (${fmtDate(s.fecha)}).`);
-    const dia = chqDia;
+    const m = Math.round(Number(chqMonto) * 100) / 100;
+    if (!(m > 0)) return falla('chqMonto', 'Pon el monto por el que vino el cheque.');
+    if (m > 5000) return falla('chqMonto', 'El monto no puede pasar de $5,000, el máximo del Broker Fee.');
+    const dia = chqDia, x = ajusteCheque(s, m), datos = { chequeNum: num, chequeRecibido: dia, chequeMonto: m };
+    if (x.cambia) Object.assign(datos, { gananciaBruta: m, antesCheque: x.antes });
+    else if (s.antesCheque) Object.assign(datos, { gananciaBruta: x.antes.bruta, antesCheque: null });
+    const pago = x.baja ? x.pago : s.antesCheque ? x.antes.pagado : null;   // con antesCheque se rehace lo que un intento fallido dejó a medias
+    if (pago) Object.assign(datos, x.baja ? { reparto: x.antes.reparto.map(r => ({ ...r, monto: pago[r.vendedorId] })), monto: x.total } : { reparto: x.antes.reparto, monto: Math.round(sum(x.antes.reparto, r => r.monto) * 100) / 100 });
     chqBusy = true; chqErr = ''; renderCheques(); labelTables();
     try {
-      await ponNumero(s, { chequeNum: num, chequeRecibido: dia }); await ponChq(s, 'cobrado', dia);
+      await ponNumero(s, datos); if (pago) await ponAprob(s, pago); await ponChq(s, 'cobrado', dia);
       if (chqOpen === s.id) { chqOpen = null; chqVal = ''; }
     } catch (e) { chqErr = 'No se pudo guardar: ' + (e && e.message || 'error'); }
     chqBusy = false; renderCheques(); labelTables();
@@ -2220,11 +2271,14 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     inp.addEventListener('input', () => { chqVal = inp.value; });
     const fec = el('input', { type: 'date', id: 'chqDia', min: s.fecha, max: today(), value: chqDia, 'aria-describedby': 'chqNumErr' });
     fec.addEventListener('input', () => { chqDia = fec.value; });
-    for (const x of [inp, fec]) x.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); guardarNumero(s); } else if (e.key === 'Escape' && !chqBusy) abrirNumero(null); });
+    const mon = el('input', { type: 'number', id: 'chqMonto', min: '0', max: '5000', step: '0.01', inputmode: 'decimal', placeholder: '0.00', value: chqMonto, 'aria-describedby': 'chqAviso chqNumErr' });
+    const aviso = el('span', { class: 'sub', id: 'chqAviso', 'aria-live': 'polite', text: avisoMonto(s) });
+    mon.addEventListener('input', () => { chqMonto = mon.value; aviso.textContent = avisoMonto(s); });
+    for (const x of [inp, fec, mon]) x.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); guardarNumero(s); } else if (e.key === 'Escape' && !chqBusy) abrirNumero(null); });
     const ok = el('button', { class: 'btn small', type: 'button', text: chqBusy ? 'Guardando…' : 'Guardar', onclick: () => guardarNumero(s) });
     const no = el('button', { class: 'btn ghost small', type: 'button', text: 'Cancelar', onclick: () => abrirNumero(null) });
-    inp.disabled = fec.disabled = ok.disabled = no.disabled = chqBusy;
-    return el('div', { class: 'num-cheque' }, [el('div', { class: 'campos' }, [el('label', {}, ['Número de cheque', inp]), el('label', {}, ['Fecha en que lo recibiste', fec])]),
+    inp.disabled = fec.disabled = mon.disabled = ok.disabled = no.disabled = chqBusy;
+    return el('div', { class: 'num-cheque' }, [el('div', { class: 'campos' }, [el('label', {}, ['Número de cheque', inp]), el('label', {}, ['Fecha en que lo recibiste', fec]), el('label', {}, ['Monto del cheque ($)', mon])]), aviso,
       el('span', { class: 'sub neg', id: 'chqNumErr', role: 'alert', text: chqErr }),
       el('div', { class: 'row-actions' }, [ok, no])]);
   };
@@ -2232,7 +2286,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   function renderCheques() {
     const t = today();
     // si llega un cambio de otra persona mientras se escribe el número, el cursor se queda donde estaba
-    const act = document.activeElement, foco = act && ['chqNum', 'chqDia'].includes(act.id) ? act.id : '', cursor = foco === 'chqNum' ? [act.selectionStart, act.selectionEnd] : null;
+    const act = document.activeElement, foco = act && ['chqNum', 'chqDia', 'chqMonto'].includes(act.id) ? act.id : '', cursor = foco === 'chqNum' ? [act.selectionStart, act.selectionEnd] : null;
     // al buscar se mira en todas las fechas: lo que importa es localizar la venta
     const q = $('chqQ').value.trim(), enPer = (f) => !!q || enLista(f);
     const chqs = allSales().filter(s => s.metodo === 'cheque' && involves(s) && estadoDe(s) !== 'rechazada').filter(saleMatcher(q));
@@ -2282,7 +2336,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       row.append(el('td', { class: 'acts' }, state.isAdmin ? el('div', { class: 'row-actions' }, [
         debe ? el('button', { class: 'btn small', type: 'button', text: 'Préstamo pagado', onclick: () => setSaldo(s, true) }) : null,
         saldo ? el('button', { class: 'btn ghost small', type: 'button', text: 'Préstamo no pagado', onclick: () => setSaldo(s, false) }) : null,
-        el('button', { class: 'btn ghost small', type: 'button', text: 'Deshacer', onclick: () => setChq(s, 'pendiente') })]) : null));
+        el('button', { class: 'btn ghost small', type: 'button', text: 'Deshacer', onclick: () => deshacerChq(s) })]) : null));
       return row;
     }), lh.more].filter(Boolean) : [otroPer(9, 'Aún no hay cheques declarados', null)]));
   }
@@ -2613,6 +2667,8 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     try {
       if (editing) {
         const ed = editing, { creado, registradoPor, ...cambios } = doc;
+        // si se corrige el dinero a mano, deshacer el cheque ya no debe pisar esa corrección
+        if (ed.antesCheque && !intacta) cambios.antesCheque = null;
         if (ed.soloLote) await db.doc(`${ventasPath(ed.owner)}/${ed.id}`).set({ ...cambios, creado: ed.creado || Date.now(), registradoPor: ed.registradoPor || state.uid });
         else await db.doc(`${ventasPath(ed.owner)}/${ed.id}`).update(cambios);
         if (state.isAdmin && state.aprob[ed.id]) {
