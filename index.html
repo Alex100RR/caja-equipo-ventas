@@ -1599,7 +1599,9 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       if (!rent.pidioGasto) { rent.pidioGasto = true; fetch('/api/facebook').catch(() => {}); }
       return;
     }
-    // se vuelve a pedir si cambia el periodo, el vendedor, sus ventas o el equipo, y cada diez minutos
+    // mira siempre el mes en curso, elija lo que elija arriba: un día sin ventas no debe salir en rojo
+    range = periodRange('mes'); pw = periodWord('mes');
+    // se vuelve a pedir si cambia el mes, el vendedor, sus ventas o el equipo, y cada diez minutos
     const suyas = allSales().filter(s => okSale(s) && cuentaPara(s, meId()) && inRange(s, range));
     const clave = [meId(), ...range, suyas.length, sum(suyas, brutaCia), state.profiles.filter(v => !v.baja && planOf(v.id)).length, Math.floor(Date.now() / 600e3)].join('|');
     if (rent.clave !== clave) { if (rent.clave.split('|').slice(0, 3).join() !== clave.split('|').slice(0, 3).join()) rent.dato = null; pedirRent(clave, range); }
