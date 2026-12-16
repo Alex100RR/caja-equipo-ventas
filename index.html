@@ -849,7 +849,7 @@ body:has(#tabEquipo:not([hidden])) .fig.hl .v.neg { color: var(--bad); }
           <label class="f">Broker Fee ($, máximo 5,000)<input type="number" id="sBruta" min="0" max="5000" step="0.01" inputmode="decimal" placeholder="0.00" required></label>
           <label class="f">Préstamo<select id="sPTipo" required><option value="" disabled selected>Elige una opción</option><option value="no">Sin préstamo</option><option value="dealer">Préstamo del dealer</option><option value="interno">Préstamo interno</option></select></label>
           <label class="f" id="sPMontoWrap" hidden>Monto del préstamo ($)<input type="number" id="sPMonto" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></label>
-          <label class="f">Número de stock (opcional)<input type="text" id="sStock" maxlength="40" autocomplete="off"></label>
+          <label class="f">Número de stock<input type="text" id="sStock" maxlength="40" autocomplete="off" required></label>
           <label class="f wide">Nota (opcional)<input type="text" id="sNota" autocomplete="off"></label>
         </div>
         <div class="reparto">
@@ -2370,7 +2370,9 @@ body:has(#tabEquipo:not([hidden])) .fig.hl .v.neg { color: var(--bad); }
     if (!state.isAdmin && !myProfile()) return formMsg('sMsg', 'Primero crea tu perfil en la pestaña Mi perfil.', true);
     if (!state.isAdmin && !planOf(meId())) return formMsg('sMsg', 'Tu perfil aún no está activo. Pide al administrador que lo active.', true);
     // todos los datos de la venta son obligatorios (menos la nota): se marcan en rojo todos los que falten
-    const faltan = [['sFecha', 'la fecha'], ['sCliente', 'el nombre del cliente'], ['sTel', 'el teléfono del cliente'], ['sDeal', 'el número de deal'], ['sBruta', 'el Broker Fee'], ['sPTipo', 'si hubo préstamo']].filter(([id]) => !String($(id).value).trim());
+    // las ventas registradas antes de pedir el stock se pueden corregir sin ponerlo
+    const sinStock = editing && !editing.stock;
+    const faltan = [['sFecha', 'la fecha'], ['sCliente', 'el nombre del cliente'], ['sTel', 'el teléfono del cliente'], ['sDeal', 'el número de deal'], ['sBruta', 'el Broker Fee'], ['sPTipo', 'si hubo préstamo'], ...(sinStock ? [] : [['sStock', 'el número de stock']])].filter(([id]) => !String($(id).value).trim());
     if (faltan.length) { [...faltan].reverse().forEach(([id]) => fieldErr(id, '')); return formMsg('sMsg', `Falta: ${faltan.map(([, t]) => t).join(', ')}.`, true); }
     const fecha = $('sFecha').value, cliente = $('sCliente').value.trim();
     if ($('sTel').value.replace(/\D/g, '').length < 10) return fieldErr('sTel', 'Escribe el teléfono completo del cliente, con sus 10 dígitos.');

@@ -131,6 +131,8 @@ export async function puedeEscribir(user, ctx, op, path, data) {
     for (const [k, t] of [['fecha', 'la fecha'], ['cliente', 'el nombre del cliente'], ['telefono', 'el teléfono del cliente'], ['deal', 'el número de deal'], ['gananciaBruta', 'el Broker Fee']]) {
       if ((op !== 'update' || data[k] !== undefined) && !String(data[k] ?? '').trim()) return 'falta ' + t;
     }
+    // solo al reportar: las ventas anteriores a este dato se pueden corregir sin él
+    if (op === 'add' && !String(data.stock ?? '').trim()) return 'falta el número de stock';
     if (data.gananciaBruta !== undefined && !(Number(data.gananciaBruta) > 0 && Number(data.gananciaBruta) <= 5000)) return 'el Broker Fee debe estar entre $0 y $5,000';
     return '';
   }
