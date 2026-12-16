@@ -652,6 +652,12 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
 body:has(#tabEquipo:not([hidden])) .fig.hl .v.neg { color: var(--bad); }
 .chart text.monto { fill: var(--ink); font-weight: 700; }
 @media (min-width: 1000px) { body:has(#tabEquipo[hidden]) #figDisp .v.larga, body:has(#tabEquipo:not([hidden])) .fig.hl .v.larga { font-size: clamp(2.6rem, 4.4vw, 3.5rem); } }
+.num-cheque { display: grid; gap: 6px; width: 220px; max-width: 100%; text-align: left; white-space: normal; }
+.num-cheque label { font-weight: 600; font-size: .9rem; }
+.num-cheque input { width: 100%; }
+.num-cheque .sub { margin: 0; } .num-cheque .sub:empty { display: none; }
+.num-cheque .sub.neg { color: var(--bad, #c0392b); }
+.num-cheque .row-actions { justify-content: flex-start; margin: 0 !important; }
 </style>
 
 <!-- logo: la placa. Se dibuja aquí una vez y se usa en la entrada y en la cabecera -->
@@ -863,7 +869,7 @@ body:has(#tabEquipo:not([hidden])) .fig.hl .v.neg { color: var(--bad); }
     <div class="panel">
       <div class="ph">Ventas registradas <small id="ventasLbl"></small></div>
       <div class="ventas-search">
-        <input type="search" id="ventasQ" placeholder="Buscar por cliente, teléfono o número de deal" aria-label="Buscar en las ventas" autocomplete="off" spellcheck="false">
+        <input type="search" id="ventasQ" placeholder="Buscar por cliente, teléfono, deal o cheque" aria-label="Buscar en las ventas" autocomplete="off" spellcheck="false">
         <small id="ventasQInfo" aria-live="polite"></small>
       </div>
       <div class="tbl-wrap"><table>
@@ -1371,6 +1377,8 @@ body:has(#tabEquipo:not([hidden])) .fig.hl .v.neg { color: var(--bad); }
   }
 
   const chqDate = (s) => s.chequeFecha || s.fecha;
+  // el número de cheque se guarda en la venta; solo cuenta mientras el cheque esté declarado disponible
+  const numCheque = (s) => s.chequeNum && chqEst(s) === 'cobrado' ? String(s.chequeNum) : '';
   const isPend = (s) => s.metodo === 'cheque' && estadoDe(s) !== 'rechazada' && chqEst(s) === 'pendiente';
   const readyCheques = () => allSales().filter(s => isPend(s) && involves(s) && chqDate(s) <= today());
 
@@ -1423,7 +1431,7 @@ body:has(#tabEquipo:not([hidden])) .fig.hl .v.neg { color: var(--bad); }
       el('td', {}, telLink(s)),
       el('td', { text: s.deal ? String(s.deal) : '—' }),
       el('td', { class: 'num', text: fmtDate(s.fecha) }),
-      el('td', { class: 'num', text: fmtDate(dispDesde(s)) }),
+      el('td', { class: 'num' }, [fmtDate(dispDesde(s)), numCheque(s) ? el('span', { class: 'sub', text: 'No. ' + numCheque(s) }) : null]),
       el('td', { class: 'r', text: s.gananciaBruta ? money(s.gananciaBruta) : '—' }),
       el('td', { class: 'r' }, [money(total), s.reparto.length > 1 ? el('span', { class: 'sub', text: 'Venta compartida' }) : null]),
       el('td', { class: 'r' }, [falta < total ? el('s', { class: 'cobrado', text: money(total) }) : null, falta && falta < total ? ' ' : null, falta ? el('strong', { text: money(falta) }) : null,
@@ -1770,7 +1778,7 @@ body:has(#tabEquipo:not([hidden])) .fig.hl .v.neg { color: var(--bad); }
       const bad = !okSale(s) && !waiting(s) || okSale(s) && chqEst(s) === 'rebotado';
       return el('tr', {}, [
         el('td', { class: 'num', text: fmtDate(s.fecha) }),
-        el('td', {}, [s.cliente || '—', el('span', { class: 'sub', text: [s.telefono, s.deal && 'Deal ' + s.deal].filter(Boolean).join(' · ') }), s.nota ? el('span', { class: 'sub', text: s.nota }) : null]),
+        el('td', {}, [s.cliente || '—', el('span', { class: 'sub', text: [s.telefono, s.deal && 'Deal ' + s.deal, numCheque(s) && 'Cheque No. ' + numCheque(s)].filter(Boolean).join(' · ') }), s.nota ? el('span', { class: 'sub', text: s.nota }) : null]),
         el('td', {}, s.reparto.map(r => el('span', { style: 'display:block;white-space:nowrap', text: `${vendName(r.vendedorId)}${r.vendedorId === meId() ? ' (tú)' : ''} · ${money(shareOf(s, r.vendedorId))}` }))),
         el('td', { class: 'r' }, s.prestamoInterno > 0 || s.prestamoDealer > 0 ? [
           s.prestamoInterno > 0 ? el('div', {}, [money(s.prestamoInterno), el('span', { class: 'sub', text: 'Interno' + ((state.chq[s.id] || {}).prestamoSaldado ? ' · pagado' : ' · por pagar') }),
@@ -1793,17 +1801,17 @@ body:has(#tabEquipo:not([hidden])) .fig.hl .v.neg { color: var(--bad); }
           }) : null
         ]))
       ]);
-    }), lv.more].filter(Boolean) : [q ? emptyRow(7, 'Ninguna venta coincide', 'Revisa el nombre del cliente, el teléfono o el número de deal.' + (state.periodL === 'todo' ? '' : ' También puedes elegir «Todo» arriba para buscar en todas las fechas.')) : state.periodL !== 'todo' ? emptyRow(7, 'No hay ventas en estas fechas', 'Elige otro periodo arriba, o «Todo» para verlas todas.') : emptyRow(7, 'Aún no hay ventas reportadas', 'Escanea el documento o llena el formulario de arriba para reportar la primera.')]));
+    }), lv.more].filter(Boolean) : [q ? emptyRow(7, 'Ninguna venta coincide', 'Revisa el nombre del cliente, el teléfono, el deal o el número de cheque.' + (state.periodL === 'todo' ? '' : ' También puedes elegir «Todo» arriba para buscar en todas las fechas.')) : state.periodL !== 'todo' ? emptyRow(7, 'No hay ventas en estas fechas', 'Elige otro periodo arriba, o «Todo» para verlas todas.') : emptyRow(7, 'Aún no hay ventas reportadas', 'Escanea el documento o llena el formulario de arriba para reportar la primera.')]));
   }
 
-  // buscador de ventas: cada palabra debe aparecer en el cliente, el deal, la nota o el teléfono (este, comparando solo los dígitos)
+  // buscador de ventas: cada palabra debe aparecer en el cliente, el deal, la nota, el cheque o el teléfono (este, comparando solo los dígitos)
   const fold = (t) => String(t == null ? '' : t).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   function saleMatcher(q) {
     const words = fold(q).split(/\s+/).filter(Boolean);
     if (!words.length) return () => true;
     return (s) => {
-      const text = fold([s.cliente, s.deal, s.nota, s.telefono].filter(Boolean).join(' '));
-      const digits = [s.telefono, s.deal].map(v => String(v || '').replace(/\D/g, ''));
+      const text = fold([s.cliente, s.deal, s.nota, s.telefono, numCheque(s)].filter(Boolean).join(' '));
+      const digits = [s.telefono, s.deal, numCheque(s)].map(v => String(v || '').replace(/\D/g, ''));
       return words.every(w => {
         if (text.includes(w)) return true;
         const d = w.replace(/\D/g, '');
@@ -1976,7 +1984,7 @@ body:has(#tabEquipo:not([hidden])) .fig.hl .v.neg { color: var(--bad); }
   function chqCells(s, dateField) {
     return [
       el('td', { class: 'num', text: fmtDate(dateField) }),
-      el('td', { text: s.chequeNum ? 'No. ' + s.chequeNum : s.deal ? String(s.deal) : '—' }),
+      el('td', {}, [s.deal ? String(s.deal) : '—', numCheque(s) ? el('span', { class: 'sub', text: 'Cheque No. ' + numCheque(s) }) : null]),
       el('td', { text: s.cliente || '—' }),
       el('td', { text: names(s) }),
       el('td', { class: 'r', text: money(s.monto) })
@@ -1991,15 +1999,52 @@ body:has(#tabEquipo:not([hidden])) .fig.hl .v.neg { color: var(--bad); }
   };
   // el historial viene en lotes por mes: para "vaciar" un cheque de un lote se guarda su estado en espera en vez de borrar
   const chqClear = (ref, s) => { const c = state.chq[s.id] || {}; return c.enLote || c.soloLote ? ref.set({ estado: 'pendiente' }) : ref.delete(); };
-  const setChq = (s, estado) => {
+  const ponChq = (s, estado) => {
     const ref = db.doc('cheques/' + s.id);
     const sal = (state.chq[s.id] || {}).prestamoSaldado ? { prestamoSaldado: true } : null;
-    return (estado === 'pendiente' ? (sal ? ref.set(sal) : chqClear(ref, s)) : ref.set({ estado, fecha: today(), vendedorId: s.owner, por: state.uid, ...(sal || {}) }))
-      .catch(e => showStatus('No se pudo actualizar el cheque: ' + (e && e.message || 'error')));
+    return (estado === 'pendiente' ? (sal ? ref.set(sal) : chqClear(ref, s)) : ref.set({ estado, fecha: today(), vendedorId: s.owner, por: state.uid, ...(sal || {}) }));
+  };
+  const setChq = (s, estado) => ponChq(s, estado).catch(e => showStatus('No se pudo actualizar el cheque: ' + (e && e.message || 'error')));
+  // declarar un cheque disponible pide su número: primero se guarda en la venta y después se declara
+  let chqOpen = null, chqVal = '', chqErr = '', chqBusy = false;
+  const ponNumero = (s, num) => {
+    const ref = db.doc(`${ventasPath(s.owner)}/${s.id}`);
+    if (!s.soloLote) return ref.update({ chequeNum: num });
+    const { id, owner, soloLote, enLote, ...venta } = s;   // venta de un lote del historial: pasa a tener documento propio
+    return ref.set({ ...venta, chequeNum: num });
+  };
+  const abrirNumero = (s) => {
+    chqOpen = s ? s.id : null; chqVal = s && s.chequeNum ? String(s.chequeNum) : ''; chqErr = '';
+    renderCheques(); labelTables();
+    if (s && $('chqNum')) $('chqNum').focus();
+  };
+  const guardarNumero = async (s) => {
+    if (chqBusy) return;
+    const num = chqVal.trim();
+    if (!/\d/.test(num)) { chqErr = 'Escribe el número de cheque.'; renderCheques(); labelTables(); $('chqNum').focus(); return; }
+    chqBusy = true; chqErr = ''; renderCheques(); labelTables();
+    try {
+      await ponNumero(s, num); await ponChq(s, 'cobrado');
+      if (chqOpen === s.id) { chqOpen = null; chqVal = ''; }
+    } catch (e) { chqErr = 'No se pudo guardar: ' + (e && e.message || 'error'); }
+    chqBusy = false; renderCheques(); labelTables();
+  };
+  const cajaNumero = (s) => {
+    const inp = el('input', { type: 'text', inputmode: 'numeric', maxlength: '30', autocomplete: 'off', id: 'chqNum', value: chqVal, 'aria-describedby': 'chqNumErr' });
+    inp.addEventListener('input', () => { chqVal = inp.value; });
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); guardarNumero(s); } else if (e.key === 'Escape' && !chqBusy) abrirNumero(null); });
+    const ok = el('button', { class: 'btn small', type: 'button', text: chqBusy ? 'Guardando…' : 'Guardar', onclick: () => guardarNumero(s) });
+    const no = el('button', { class: 'btn ghost small', type: 'button', text: 'Cancelar', onclick: () => abrirNumero(null) });
+    inp.disabled = ok.disabled = no.disabled = chqBusy;
+    return el('div', { class: 'num-cheque' }, [el('label', { for: 'chqNum', text: 'Número de cheque' }), inp,
+      el('span', { class: 'sub neg', id: 'chqNumErr', role: 'alert', text: chqErr }),
+      el('div', { class: 'row-actions' }, [ok, no])]);
   };
 
   function renderCheques() {
     const t = today();
+    // si llega un cambio de otra persona mientras se escribe el número, el cursor se queda donde estaba
+    const act = document.activeElement, cursor = act && act.id === 'chqNum' ? [act.selectionStart, act.selectionEnd] : null;
     const chqs = allSales().filter(s => s.metodo === 'cheque' && involves(s) && estadoDe(s) !== 'rechazada');
     const pend = chqs.filter(s => isPend(s) && enLista(chqDate(s)));
     const otroPer = (n, titulo, hint) => state.periodL === 'todo' ? emptyRow(n, titulo, hint) : emptyRow(n, 'No hay cheques en estas fechas', 'Elige otro periodo arriba, o «Todo» para verlos todos.');
@@ -2020,12 +2065,13 @@ body:has(#tabEquipo:not([hidden])) .fig.hl .v.neg { color: var(--bad); }
       const f = chqDate(s), d = diffDays(t, f);
       const row = el('tr', {}, chqCells(s, f));
       row.firstChild.append(el('span', { class: 'sub', text: d === 0 ? 'desde hoy' : `hace ${d} ${d === 1 ? 'día' : 'días'}` }));
-      row.append(el('td', { class: 'acts' }, state.isAdmin ? el('div', { class: 'row-actions' }, [
-        el('button', { class: 'btn small', type: 'button', text: 'Disponible para cobrar', onclick: () => setChq(s, 'cobrado') }),
+      row.append(el('td', { class: 'acts' }, state.isAdmin ? chqOpen === s.id ? cajaNumero(s) : el('div', { class: 'row-actions' }, [
+        el('button', { class: 'btn small', type: 'button', text: 'Disponible para cobrar', onclick: () => { if (!chqBusy) abrirNumero(s); } }),
         armedDelete('Cancelado', () => setChq(s, 'rebotado'))
       ]) : el('span', { class: 'pill warn', text: okSale(s) ? 'Cheque en espera' : 'Por aprobar' })));
       return row;
     }), ll.more].filter(Boolean) : [otroPer(6, 'No hay cheques en espera', 'Cada venta reportada aparece aquí hasta que se declare su cheque disponible para cobrar.')]));
+    if (cursor && $('chqNum')) { $('chqNum').focus(); $('chqNum').setSelectionRange(...cursor); }
 
     $('tEspera').replaceChildren(...(espera.length ? espera.map(s => {
       const d = diffDays(chqDate(s), t);
