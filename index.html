@@ -884,21 +884,21 @@ body:has(#tabEquipo:not([hidden])) .fig.hl .v.neg { color: var(--bad); }
     <div class="panel">
       <div class="ph">En espera <small id="listosLbl"></small></div>
       <div class="tbl-wrap"><table>
-        <thead><tr><th>Venta del</th><th>Deal</th><th>Cliente</th><th>Vendedor</th><th class="r">Monto</th><th></th></tr></thead>
+        <thead><tr><th>No. de negocio</th><th>Broker Fee</th><th>Cliente</th><th>Venta del</th><th class="r">Monto</th><th>Vendedor</th><th></th></tr></thead>
         <tbody id="tListos"></tbody>
       </table></div>
     </div>
     <div class="panel" id="espPanel" hidden>
       <div class="ph">Todavía no se pueden cobrar <small id="espLbl"></small></div>
       <div class="tbl-wrap"><table>
-        <thead><tr><th>Venta del</th><th>Deal</th><th>Cliente</th><th>Vendedor</th><th class="r">Monto</th><th></th></tr></thead>
+        <thead><tr><th>No. de negocio</th><th>Broker Fee</th><th>Cliente</th><th>Venta del</th><th class="r">Monto</th><th>Vendedor</th><th></th></tr></thead>
         <tbody id="tEspera"></tbody>
       </table></div>
     </div>
     <div class="panel">
       <div class="ph">Historial <small id="histLbl">cheques disponibles y cancelados</small></div>
       <div class="tbl-wrap"><table>
-        <thead><tr><th>Declarado el</th><th>Deal</th><th>Cliente</th><th>Vendedor</th><th class="r">Monto</th><th>Estado</th><th></th></tr></thead>
+        <thead><tr><th>No. de negocio</th><th>Broker Fee</th><th>Cliente</th><th>Venta del</th><th class="r">Monto</th><th>Vendedor</th><th>Declarado el</th><th>Estado</th><th></th></tr></thead>
         <tbody id="tHist"></tbody>
       </table></div>
     </div>
@@ -1981,13 +1981,14 @@ body:has(#tabEquipo:not([hidden])) .fig.hl .v.neg { color: var(--bad); }
     }
   });
 
-  function chqCells(s, dateField) {
+  function chqCells(s) {
     return [
-      el('td', { class: 'num', text: fmtDate(dateField) }),
       el('td', {}, [s.deal ? String(s.deal) : '—', numCheque(s) ? el('span', { class: 'sub', text: 'Cheque No. ' + numCheque(s) }) : null]),
+      el('td', { text: s.gananciaBruta ? money(s.gananciaBruta) : '—' }),
       el('td', { text: s.cliente || '—' }),
-      el('td', { text: names(s) }),
-      el('td', { class: 'r', text: money(s.monto) })
+      el('td', { class: 'num', text: fmtDate(s.fecha) }),
+      el('td', { class: 'r', text: money(s.monto) }),
+      el('td', { text: names(s) })
     ];
   }
   // el préstamo interno se marca pagado aparte del cheque, así que se puede declarar en cualquier momento
@@ -2063,26 +2064,27 @@ body:has(#tabEquipo:not([hidden])) .fig.hl .v.neg { color: var(--bad); }
     const ll = limited('listos', listos, 15, 6);
     $('tListos').replaceChildren(...(listos.length ? [...ll.rows.map(s => {
       const f = chqDate(s), d = diffDays(t, f);
-      const row = el('tr', {}, chqCells(s, f));
-      row.firstChild.append(el('span', { class: 'sub', text: d === 0 ? 'desde hoy' : `hace ${d} ${d === 1 ? 'día' : 'días'}` }));
+      const row = el('tr', {}, chqCells(s));
+      row.children[3].append(el('span', { class: 'sub', text: d === 0 ? 'desde hoy' : `hace ${d} ${d === 1 ? 'día' : 'días'}` }));
       row.append(el('td', { class: 'acts' }, state.isAdmin ? chqOpen === s.id ? cajaNumero(s) : el('div', { class: 'row-actions' }, [
         el('button', { class: 'btn small', type: 'button', text: 'Disponible para cobrar', onclick: () => { if (!chqBusy) abrirNumero(s); } }),
         armedDelete('Cancelado', () => setChq(s, 'rebotado'))
       ]) : el('span', { class: 'pill warn', text: okSale(s) ? 'Cheque en espera' : 'Por aprobar' })));
       return row;
-    }), ll.more].filter(Boolean) : [otroPer(6, 'No hay cheques en espera', 'Cada venta reportada aparece aquí hasta que se declare su cheque disponible para cobrar.')]));
+    }), ll.more].filter(Boolean) : [otroPer(7, 'No hay cheques en espera', 'Cada venta reportada aparece aquí hasta que se declare su cheque disponible para cobrar.')]));
     if (cursor && $('chqNum')) { $('chqNum').focus(); $('chqNum').setSelectionRange(...cursor); }
 
     $('tEspera').replaceChildren(...(espera.length ? espera.map(s => {
       const d = diffDays(chqDate(s), t);
-      const row = el('tr', {}, chqCells(s, chqDate(s)));
+      const row = el('tr', {}, chqCells(s));
       row.append(el('td', {}, el('span', { class: 'pill ' + (d <= 3 ? 'warn' : 'mute'), text: d === 1 ? 'Mañana' : `En ${d} días` })));
       return row;
-    }) : [emptyRow(6, 'Sin cheques posfechados', null)]));
+    }) : [emptyRow(7, 'Sin cheques posfechados', null)]));
 
     const lh = limited('hist', hist, 15, 7);
     $('tHist').replaceChildren(...(hist.length ? [...lh.rows.map(s => {
-      const row = el('tr', {}, chqCells(s, chqCuando(s) || chqDate(s)));
+      const row = el('tr', {}, chqCells(s));
+      row.append(el('td', { class: 'num', text: fmtDate(chqCuando(s) || chqDate(s)) }));
       const debe = chqEst(s) === 'cobrado' && debePrestamo(s), saldo = chqEst(s) === 'cobrado' && Number(s.prestamoInterno) > 0 && !debe;
       row.append(el('td', {}, [el('span', { class: 'pill ' + (chqEst(s) === 'rebotado' ? 'bad' : debe ? 'warn' : ''), text: chqEst(s) === 'rebotado' ? 'Cancelado' : debe ? 'Préstamo interno por pagar' : 'Disponible para cobrar' }),
         debe || saldo ? el('span', { class: 'sub', text: `Préstamo interno ${money(s.prestamoInterno)}${saldo ? ' · pagado' : ''}` }) : null]));
@@ -2091,7 +2093,7 @@ body:has(#tabEquipo:not([hidden])) .fig.hl .v.neg { color: var(--bad); }
         saldo ? el('button', { class: 'btn ghost small', type: 'button', text: 'Préstamo no pagado', onclick: () => setSaldo(s, false) }) : null,
         el('button', { class: 'btn ghost small', type: 'button', text: 'Deshacer', onclick: () => setChq(s, 'pendiente') })]) : null));
       return row;
-    }), lh.more].filter(Boolean) : [otroPer(7, 'Aún no hay cheques declarados', null)]));
+    }), lh.more].filter(Boolean) : [otroPer(9, 'Aún no hay cheques declarados', null)]));
   }
 
   const correoDraft = {};
