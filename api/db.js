@@ -3,6 +3,7 @@
 //   POST /api/db          -> { op: set | update | delete | add, path, data }
 import { randomBytes } from 'node:crypto';
 import { sql, getUser, contexto, visible, puedeEscribir, esDoc, esColl, collOf, okPost, send, fail } from './_lib.js';
+import { borrarArchivo } from './_pdf.js';
 
 const newId = () => randomBytes(15).toString('base64url');
 
@@ -48,6 +49,7 @@ export default async function handler(req, res) {
     else out = await sql`insert into docs (path, coll, data, ver) values (${path}, ${collOf(path)}, ${json}::jsonb, nextval('docs_ver'))
                          on conflict (path) do update set data = excluded.data, ver = excluded.ver, gone = false returning ver`;
     if (op === 'update' && !out.length) return fail(res, 404, 'ese registro ya no existe');
+    if (/\/ventas\//.test(path) && (op === 'delete' || data.borrada)) await borrarArchivo(path);
     send(res, 200, { ok: true, id: path.slice(path.lastIndexOf('/') + 1) });
   } catch (e) {
     console.error(e);

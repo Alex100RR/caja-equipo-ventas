@@ -14,7 +14,7 @@ Publicada en Vercel: https://caja-equipo-ventas.vercel.app — cada push a `main
 
 ## Datos y acceso
 
-Los datos viven en una base Postgres de Neon conectada al proyecto de Vercel (tabla `docs`: un documento JSON por ruta, como `pagos/abc` o `vendedores/x/ventas/y`).
+Los datos viven en una base Postgres de Neon conectada al proyecto de Vercel (tabla `docs`: un documento JSON por ruta, como `pagos/abc` o `vendedores/x/ventas/y`). Los PDF de las ventas van aparte, en la tabla `archivos`, que `api/pdf.js` crea la primera vez.
 
 Se entra con Google. El administrador es el correo de `ADMIN_EMAILS`. Un vendedor entra con el correo que el administrador le puso en la pestaña Equipo: la primera vez queda vinculado solo.
 
