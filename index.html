@@ -879,7 +879,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       <div class="ph">Ventas registradas <small id="ventasLbl"></small></div>
       <div class="ventas-search">
         <input type="search" id="ventasQ" placeholder="Buscar por cliente, teléfono, deal, stock o cheque" aria-label="Buscar en las ventas" autocomplete="off" spellcheck="false">
-        <button class="btn ghost" type="button" id="xlsBtn" hidden>Exportar todas a Excel</button>
+        <button class="btn ghost" type="button" id="xlsBtn" hidden>Exportar a Excel</button>
         <small id="ventasQInfo" aria-live="polite"></small>
       </div>
       <div class="tbl-wrap"><table>
@@ -1774,6 +1774,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     return b;
   }
 
+  let ventasVistas = [];
   function renderVentas() {
     syncSaleForm();
     $('xlsBtn').hidden = !state.isAdmin;
@@ -1784,6 +1785,10 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     const q = $('ventasQ').value.trim();
     const found = allSales().filter(s => involves(s) && enLista(s.fecha)).filter(saleMatcher(q));
     const list = found.sort((a, b) => (state.isAdmin ? waiting(b) - waiting(a) : 0) || b.fecha.localeCompare(a.fecha) || (b.creado || 0) - (a.creado || 0));
+    // el Excel lleva justo lo que se ve en la lista: el periodo, el vendedor y la búsqueda elegidos
+    ventasVistas = found;
+    $('xlsBtn').textContent = found.length ? `Exportar ${found.length} ${found.length === 1 ? 'venta' : 'ventas'} a Excel` : 'Exportar a Excel';
+    $('xlsBtn').disabled = !found.length;
     $('ventasQInfo').textContent = q ? `${found.length} ${found.length === 1 ? 'venta encontrada' : 'ventas encontradas'}` : '';
     const nCuenta = sc ? found.filter(s => cuentaPara(s, sc)).length : found.length;
     $('ventasLbl').textContent = `${sc ? vendName(sc) : 'Todo el equipo'}${listaWord()} · ${nCuenta} ${nCuenta === 1 ? 'venta' : 'ventas'}${enOtras(found.length - nCuenta)}`;
@@ -1877,7 +1882,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     return new Blob([...cuerpo, ...indice, num([[4, 0x06054b50], [2, 0], [2, 0], [2, partes.length], [2, partes.length], [4, largo], [4, pos], [2, 0]])], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   }
   function hojasDeVentas() {
-    const lista = allSales().slice().sort((a, b) => b.fecha.localeCompare(a.fecha) || (Number(b.creado) || 0) - (Number(a.creado) || 0));
+    const lista = ventasVistas.slice().sort((a, b) => b.fecha.localeCompare(a.fecha) || (Number(b.creado) || 0) - (Number(a.creado) || 0));
     const cuenta = (s) => okSale(s) || waiting(s), quien = (id) => { const p = id && state.profiles.find(p => p.cuenta === id) || id && profileById(id); return p ? p.nombre || '' : ''; };
     const estado = (s) => cancelada(s) ? 'Cancelada' : ({ aprobada: 'Aprobada', pendiente: 'Por aprobar', rechazada: 'Rechazada' })[estadoDe(s)] || estadoDe(s);
     const cheque = (s) => estadoDe(s) === 'rechazada' ? '' : ({ cobrado: 'Disponible', rebotado: 'Cancelado' })[chqEst(s)] || 'En espera';
@@ -1903,18 +1908,24 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       filas: lista.map(s => [s.deal, s.fecha, s.stock, Math.max(0, diffDays(t, s.fecha)), s.cliente, s.telefono, s.reparto.map(r => vendName(r.vendedorId)).join(', '), s.gananciaBruta || '', s.monto, Number(s.prestamoInterno) || '', okSale(s) ? 'Cheque en espera' : 'Por aprobar', s.nota])
     }];
   }
+  // el nombre del archivo dice qué fechas lleva
+  function nombreVentas() {
+    if (state.periodL === 'todo') return `ventas-todas-${today()}`;
+    const [a, b] = periodRange(state.periodL), [x, y] = state.periodL === 'rango' ? state.rango : [a, b];
+    return 'ventas-' + (!x && !y ? `todas-${today()}` : !y ? 'desde-' + a : !x ? 'hasta-' + b : a === b ? a : `${a}-al-${b}`);
+  }
   function bajarXlsx(infoId, hacer, nombre, uno, varios) {
     try {
       const hojas = hacer(), n = hojas[0].filas.length;
       if (!n) { $(infoId).textContent = `No hay ${varios} para exportar`; return; }
-      const url = URL.createObjectURL(libroXlsx(hojas)), a = el('a', { href: url, download: `${nombre}-${today()}.xlsx` });
+      const url = URL.createObjectURL(libroXlsx(hojas)), a = el('a', { href: url, download: nombre + '.xlsx' });
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
       $(infoId).textContent = `Excel descargado con ${n} ${n === 1 ? uno : varios}`;
     } catch (e) { $(infoId).textContent = 'No se pudo crear el Excel: ' + (e && e.message || 'error'); }
   }
-  $('xlsBtn').addEventListener('click', () => { if (state.isAdmin) bajarXlsx('ventasQInfo', hojasDeVentas, 'ventas', 'venta', 'ventas'); });
-  $('xlsChq').addEventListener('click', () => bajarXlsx('chqQInfo', hojaPendientes, 'cheques-pendientes', 'cheque pendiente', 'cheques pendientes' ));
+  $('xlsBtn').addEventListener('click', () => { if (state.isAdmin) bajarXlsx('ventasQInfo', hojasDeVentas, nombreVentas(), 'venta', 'ventas'); });
+  $('xlsChq').addEventListener('click', () => bajarXlsx('chqQInfo', hojaPendientes, 'cheques-pendientes-' + today(), 'cheque pendiente', 'cheques pendientes'));
   $('chqQ').addEventListener('input', () => { delete lim.listos; delete lim.hist; renderCheques(); labelTables(); });
   $('ventasQ').addEventListener('input', () => { delete lim.ventas; renderVentas(); labelTables(); });
 
