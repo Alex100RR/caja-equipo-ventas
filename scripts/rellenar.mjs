@@ -30,6 +30,7 @@ const A = 'Díaz Vega Suárez Núñez Ramos Pérez Cabrera López Martínez Garc
 const plan = (v) => D.planes[v], centavos = (x) => Math.round(x * 100) / 100;
 const total = (v, b) => {   // misma regla que capFor en index.html
   const con = plan(v) === 'con_publicidad';
+  if (!con && b > 1200 && b < 1700) return 600;
   if (b < 1700) return centavos(b * (con ? 0.6 : 0.5));
   if (b < 2000) return D.tarifas[plan(v)];
   return Math.max(con ? 1200 : 800, b > 2000 ? centavos(b / 2) : 0);
