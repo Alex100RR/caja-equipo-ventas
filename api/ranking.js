@@ -9,7 +9,7 @@ export function ranking(rows, desde, hasta) {
     const cuenta = v.fecha >= desde && v.fecha <= hasta;
     v.partes.forEach(([id, g], i) => { const x = t[id] = t[id] || [0, 0]; if (cuenta) { if (!i) x[0]++; x[1] += g; } });
   }
-  for (const { id, plan } of agrupar(rows).planes || []) if (plan === 'bdc') delete t[id];   // el BDC no vende: no entra en el ranking
+  for (const { id, plan } of agrupar(rows).planes || []) if (plan === 'bdc' || plan === 'asistente') delete t[id];   // ni el BDC ni el asistente venden: no entran en el ranking
   for (const x of Object.values(t)) x[1] = centavos(x[1]);
   return t;
 }
@@ -21,7 +21,7 @@ export default async function handler(req, res) {
     if (!user) return fail(res, 401, 'inicia sesión');
     const ctx = await contexto(user);
     if (!ctx.member) return fail(res, 403, 'tu cuenta no está en el equipo');
-    if (ctx.bdc) return fail(res, 403, 'un BDC no ve los rankings');
+    if (ctx.bdc) return fail(res, 403, 'tu tipo de usuario no ve los rankings');
     const { desde, hasta } = req.query;
     if (!esDia(desde) || !esDia(hasta) || desde > hasta) return fail(res, 400, 'fechas no válidas');
     send(res, 200, { totales: ranking(await sql`select path, data from docs where not gone and coll not in ('pagos', 'fbads', 'cargos', 'config')`, desde, hasta) });
