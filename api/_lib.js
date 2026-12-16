@@ -120,6 +120,7 @@ export async function puedeEscribir(user, ctx, op, path, data) {
     return extra.length ? 'no puedes cambiar ese dato de tu perfil' : '';
   }
   if (seg[0] === 'vendedores' && seg[2] === 'ventas' && seg[1] === user.uid) {
+    if ((ctx.linked || ctx.own || {}).rol === 'bdc') return 'un BDC no reporta ventas';
     if (op !== 'add') {
       const ap = await sql`select data from docs where path = ${'aprobaciones/' + seg[3]} and not gone`;
       if (ap.length && ap[0].data.estado === 'aprobada') return 'la venta ya está aprobada; solo el administrador puede cambiarla';

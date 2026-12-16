@@ -652,6 +652,7 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
 body:has(#tabEquipo:not([hidden])) .fig.hl .v.neg { color: var(--bad); }
 .chart text.monto { fill: var(--ink); font-weight: 700; }
 @media (min-width: 1000px) { body:has(#tabEquipo[hidden]) #figDisp .v.larga, body:has(#tabEquipo:not([hidden])) .fig.hl .v.larga { font-size: clamp(2.6rem, 4.4vw, 3.5rem); } }
+body.soy-bdc #aReportar, body.soy-bdc .panel:has(> #saleForm) { display: none; }
 #figRent.aldia .k, #figRent.aldia #sRent { display: none; } #figRent.aldia .v { font-size: 1.55rem; line-height: 1.2; white-space: normal; text-wrap: balance; }
 .ficha { width: min(680px, calc(100vw - 32px)); max-height: min(86vh, 860px); padding: 0; border: 0; border-radius: 14px; background: var(--surface); color: var(--ink); box-shadow: 0 24px 70px rgba(20, 26, 51, .32); overflow: hidden; }
 .ficha[open] { display: flex; flex-direction: column; }
@@ -878,11 +879,11 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
           <label class="f wide">Nota (opcional)<input type="text" id="sNota" autocomplete="off"></label>
         </div>
         <div class="reparto">
-          <div class="rh"><span>Reparto de la ganancia entre vendedores</span><small id="rResumen"></small></div>
+          <div class="rh"><span>Reparto de la ganancia</span><small id="rResumen"></small></div>
           <div id="rRows" style="display:grid;gap:10px"></div>
           <div class="form-actions">
-            <select id="rAdd" aria-label="Vendedor a añadir" style="max-width:300px"></select>
-            <button type="button" class="btn ghost" id="rAddBtn">Añadir vendedor</button>
+            <select id="rAdd" aria-label="Vendedor o BDC a añadir" style="max-width:300px"></select>
+            <button type="button" class="btn ghost" id="rAddBtn">Añadir a la venta</button>
           </div>
         </div>
         <div class="form-actions" style="margin-top:16px">
@@ -988,7 +989,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
           <label class="f">Nombre<input type="text" id="aNombre" autocomplete="off"></label>
           <label class="f">Correo con el que entra<input type="email" id="aCorreo" inputmode="email" autocomplete="off" placeholder="nombre@correo.com"></label>
           <label class="f">Teléfono<input type="tel" id="aTel" inputmode="tel" autocomplete="off" placeholder="Opcional"></label>
-          <label class="f solo-nube">Tipo de usuario<select id="aRol"><option value="vendedor">Vendedor</option><option value="admin">Administrador</option></select></label>
+          <label class="f solo-nube">Tipo de usuario<select id="aRol"><option value="vendedor">Vendedor</option><option value="bdc">BDC</option><option value="admin">Administrador</option></select></label>
           <label class="f" id="aPlanWrap">Plan<select id="aPlan"></select></label>
           <div class="form-actions"><button class="btn" type="submit" id="aSubmit">Crear usuario</button></div>
         </div>
@@ -1083,6 +1084,10 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   const shareOf = (s, vid) => okSale(s) ? aprobShare(s, vid) : Number((s.reparto.find(r => r.vendedorId === vid) || {}).monto) || 0;
   const profileById = (id) => state.profiles.find(p => p.id === id);
   const vendName = (id) => (profileById(id) || {}).nombre || 'Sin nombre';
+  // BDC: no vende ni reporta. En cada venta cobra el monto fijo que se escriba, que sale de lo que se reparte y no depende del Broker Fee.
+  // La marca «bdc» queda en su parte de la venta; su plan dice qué es hoy la persona.
+  const esBdc = (id) => planOf(id) === 'bdc';
+  const nombreParte = (r) => vendName(r.vendedorId) + (r.bdc ? ' (BDC)' : '');
   const names = (s) => s.reparto.map(r => vendName(r.vendedorId)).join(', ') || '—';
   const planOf = (id) => state.planes[id] || null;
   const tarifaOf = (id) => { const p = planOf(id); return p ? Number(state.tarifas[p]) || 0 : null; };
@@ -1152,6 +1157,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     renderLogin();
     $('todayLabel').textContent = parse(today()).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     $('tabEquipo').hidden = !state.isAdmin;
+    document.body.classList.toggle('soy-bdc', !state.isAdmin && esBdc(meId()));
     syncToolbar();
     renderVendSelects();
     renderResumen();
@@ -1644,7 +1650,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     $('kGan').textContent = state.period === 'hoy' ? 'Ganancia de hoy' : `Ganancia ${pw}`;
     $('vGan').textContent = money(sum(inP, gan)); $('vGan').className = 'v';
     const okMias = inP.filter(okSale), nOk = okMias.filter(s => cuentaPara(s, s.vendedorId)).length;
-    $('sGan').textContent = `${nOk} ${nOk === 1 ? 'venta aprobada' : 'ventas aprobadas'}` + (scopeVend() ? enOtras(okMias.length - nOk) : ' · todo el equipo');
+    $('sGan').textContent = scopeVend() && esBdc(scopeVend()) && !nOk ? `${okMias.length} ${okMias.length === 1 ? 'venta aprobada' : 'ventas aprobadas'} con ${state.isAdmin ? 'su' : 'tu'} participación` : `${nOk} ${nOk === 1 ? 'venta aprobada' : 'ventas aprobadas'}` + (scopeVend() ? enOtras(okMias.length - nOk) : ' · todo el equipo');
     if (state.isAdmin && !scopeVend()) {
       // ganancia bruta de la compañía, solo ventas aprobadas; el préstamo interno no la cambia: se informa aparte
       const okP = allSales().filter(s => okSale(s) && inRange(s, range));
@@ -1728,7 +1734,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
         tv += n; tg += g; tm += m;
         const pl = planOf(v.id);
         const abre = state.isAdmin ? { class: 'abre' + (vendSel === v.id ? ' me' : ''), onclick: () => abrirVend(v.id) } : mine1(r) ? { class: 'me' } : {};
-        return el('tr', abre, [el('td', {}, [`${pos}. `, state.isAdmin ? el('button', { class: 'vlink', type: 'button', text: v.nombre || 'Sin nombre', 'aria-expanded': String(vendSel === v.id), 'aria-controls': 'vendPanel' }) : `${v.nombre || 'Sin nombre'}${v.id === meId() ? ' (tú)' : ''}`, el('span', { class: 'sub', text: pl ? `${PLANES[pl]} · ${money(tarifaOf(v.id))} por venta` : 'Sin plan asignado' })]), el('td', { class: 'r', text: String(n) }), el('td', { class: 'r', text: money(g) }), mCell(money(m))]);
+        return el('tr', abre, [el('td', {}, [`${pos}. `, state.isAdmin ? el('button', { class: 'vlink', type: 'button', text: v.nombre || 'Sin nombre', 'aria-expanded': String(vendSel === v.id), 'aria-controls': 'vendPanel' }) : `${v.nombre || 'Sin nombre'}${v.id === meId() ? ' (tú)' : ''}`, el('span', { class: 'sub', text: pl === 'bdc' ? 'BDC · monto fijo en cada venta' : pl ? `${PLANES[pl]} · ${money(tarifaOf(v.id))} por venta` : 'Sin plan asignado' })]), el('td', { class: 'r', text: String(n) }), el('td', { class: 'r', text: money(g) }), mCell(money(m))]);
       }));
       tf.replaceChildren(vends.length > 1 ? el('tr', {}, [el('td', { text: 'Total' }), el('td', { class: 'r', text: String(tv) }), el('td', { class: 'r', text: money(tg) }), el('td', hideM ? { class: 'r', hidden: '' } : { class: 'r', text: money(tm) })]) : '');
     }
@@ -1739,7 +1745,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       n: allSales().filter(s => okSale(s) && inRange(s, range) && cuentaPara(s, v.id)).length,
       d: sum(partsOf(v.id).filter(s => okSale(s) && inRange(s, range)), gan) }));
     const rankList = (id, key, fmt) => {
-      const rows = rk.slice().sort((a, b) => b[key] - a[key] || (a.v.nombre || '').localeCompare(b.v.nombre || ''));
+      const rows = rk.filter(r => !esBdc(r.v.id)).sort((a, b) => b[key] - a[key] || (a.v.nombre || '').localeCompare(b.v.nombre || ''));
       const max = Math.max(0, ...rows.map(r => r[key]));
       $(id).replaceChildren(...(rows.length ? rows.map((r, i) => el('li', state.isAdmin ? { class: 'abre' + (vendSel === r.v.id ? ' me' : ''), onclick: () => abrirVend(r.v.id) } : r.v.id === meId() ? { class: 'me' } : {}, [
         el('span', { class: 'pos', text: String(i + 1) }),
@@ -1829,7 +1835,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
         : el('p', { class: 'sub', text: 'Esta venta no tiene PDF.' + (state.nube && editar ? ' Toca Editar para añadirlo.' : '') })]),
       grupo('Ganancia', [
         dato('Broker Fee', s.gananciaBruta ? money(s.gananciaBruta) : ''), s.antesCheque ? dato('Broker Fee antes del cheque', money(s.antesCheque.bruta)) : null,
-        ...(cuenta ? s.reparto.map(r => dato(vendName(r.vendedorId) + (r.vendedorId === meId() ? ' (tú)' : ''), money(shareOf(s, r.vendedorId)))) : [dato('Vendedores', names(s))]),
+        ...(cuenta ? s.reparto.map(r => dato(nombreParte(r) + (r.vendedorId === meId() ? ' (tú)' : ''), money(shareOf(s, r.vendedorId)))) : [dato('Vendedores', names(s))]),
         cuenta && state.isAdmin && s.gananciaBruta ? dato('Compañía', money(brutaCia(s))) : null]),
       grupo('Préstamo', pi || pd ? [
         pd ? dato('Del dealer', money(pd)) : null, pi ? dato('Interno', money(pi)) : null,
@@ -1872,7 +1878,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       return el('tr', abreFicha(s), [
         el('td', { class: 'num', text: fmtDate(s.fecha) }),
         el('td', {}, [nombreFicha(s), el('span', { class: 'sub', text: [s.telefono, s.deal && 'Deal ' + s.deal, s.stock && 'Stock ' + s.stock, numCheque(s) && 'Cheque No. ' + numCheque(s)].filter(Boolean).join(' · ') }), s.nota ? el('span', { class: 'sub', text: s.nota }) : null, pdfLink(s)]),
-        el('td', {}, s.reparto.map(r => el('span', { style: 'display:block;white-space:nowrap', text: `${vendName(r.vendedorId)}${r.vendedorId === meId() ? ' (tú)' : ''} · ${money(shareOf(s, r.vendedorId))}` }))),
+        el('td', {}, s.reparto.map(r => el('span', { style: 'display:block;white-space:nowrap', text: `${nombreParte(r)}${r.vendedorId === meId() ? ' (tú)' : ''} · ${money(shareOf(s, r.vendedorId))}` }))),
         el('td', { class: 'r' }, s.prestamoInterno > 0 || s.prestamoDealer > 0 ? [
           s.prestamoInterno > 0 ? el('div', {}, [money(s.prestamoInterno), el('span', { class: 'sub', text: 'Interno' + ((state.chq[s.id] || {}).prestamoSaldado ? ' · pagado' : ' · por pagar') }),
             state.isAdmin ? el('button', { class: 'btn ' + ((state.chq[s.id] || {}).prestamoSaldado ? 'ghost ' : '') + 'small', type: 'button', style: 'margin-top:4px', text: (state.chq[s.id] || {}).prestamoSaldado ? 'Deshacer pago' : 'Préstamo pagado', onclick: () => setSaldo(s, !(state.chq[s.id] || {}).prestamoSaldado) }) : null]) : null,
@@ -1962,13 +1968,13 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     return [{
       nombre: 'Ventas',
       cols: [['Fecha de la venta', 17, 'f'], ['Cliente', 26, 't'], ['Teléfono', 16, 't'], ['Número de deal', 16, 't'], ['Número de stock', 16, 't'], ['Broker Fee', 13, 'm'], ['Vendedores', 28, 't'], ['Reparto', 42, 't'], ['Ganancia vendedores', 20, 'm'], ['Ganancia compañía', 19, 'm'], ['Préstamo del dealer', 19, 'm'], ['Préstamo interno', 17, 'm'], ['Préstamo interno pagado', 24, 't'], ['Estado de la venta', 18, 't'], ['Cheque', 14, 't'], ['Número de cheque', 18, 't'], ['Cheque recibido o declarado', 27, 'f'], ['Monto del cheque', 17, 'm'], ['Broker Fee antes del cheque', 27, 'm'], ['PDF', 28, 't'], ['Nota', 36, 't'], ['Registrada el', 14, 'f'], ['Registrada por', 20, 't']],
-      filas: lista.map(s => [s.fecha, s.cliente, s.telefono, s.deal, s.stock, s.gananciaBruta || '', s.reparto.map(r => vendName(r.vendedorId)).join(', '), cuenta(s) ? s.reparto.map(r => `${vendName(r.vendedorId)}: ${money(shareOf(s, r.vendedorId))}`).join('; ') : '',
+      filas: lista.map(s => [s.fecha, s.cliente, s.telefono, s.deal, s.stock, s.gananciaBruta || '', s.reparto.map(nombreParte).join(', '), cuenta(s) ? s.reparto.map(r => `${nombreParte(r)}: ${money(shareOf(s, r.vendedorId))}`).join('; ') : '',
         cuenta(s) ? sum(s.reparto, r => shareOf(s, r.vendedorId)) : '', cuenta(s) && s.gananciaBruta ? brutaCia(s) : '', pd(s) || '', pi(s) || '', pi(s) ? ((state.chq[s.id] || {}).prestamoSaldado ? 'Sí' : 'No') : '',
         estado(s), cheque(s), numCheque(s), chqEst(s) === 'pendiente' ? '' : chqCuando(s), numCheque(s) ? s.chequeMonto || '' : '', s.antesCheque ? s.antesCheque.bruta : '', s.pdf ? s.pdf.n || 'Sí' : '', s.nota, regDate(s), quien(s.registradoPor)])
     }, {
       nombre: 'Reparto por vendedor',
       cols: [['Fecha de la venta', 17, 'f'], ['Vendedor', 24, 't'], ['Ganancia', 13, 'm'], ['Cliente', 26, 't'], ['Número de deal', 16, 't'], ['Número de stock', 16, 't'], ['Broker Fee de la venta', 22, 'm'], ['Estado de la venta', 18, 't'], ['Cheque', 14, 't']],
-      filas: lista.flatMap(s => s.reparto.map(r => [s.fecha, vendName(r.vendedorId), cuenta(s) ? shareOf(s, r.vendedorId) : '', s.cliente, s.deal, s.stock, s.gananciaBruta || '', estado(s), cheque(s)]))
+      filas: lista.flatMap(s => s.reparto.map(r => [s.fecha, nombreParte(r), cuenta(s) ? shareOf(s, r.vendedorId) : '', s.cliente, s.deal, s.stock, s.gananciaBruta || '', estado(s), cheque(s)]))
     }];
   }
   // los cheques en espera, del más antiguo al más nuevo; un vendedor solo lleva los de sus ventas
@@ -2011,7 +2017,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   const FIJO_MEDIO = 600;   // sin publicidad, entre $1,200 y $1,700
   const PCT_2000 = { con_publicidad: 0.6, sin_publicidad: 0.4 };
   const capFor = (vid, bruta = 0) => {
-    const t = tarifaOf(vid); if (t == null) return 0;
+    const t = tarifaOf(vid); if (t == null || esBdc(vid)) return 0;
     const b = Number(bruta) || 0;
     if (b > 1200 && b < 1700 && planOf(vid) === 'sin_publicidad') return FIJO_MEDIO;
     if (b > 0 && b < 1700) return Math.round(b * PCT_BAJO[planOf(vid)] * 100) / 100;
@@ -2019,8 +2025,10 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     return Math.max(2000 * PCT_2000[planOf(vid)], b > 2000 ? Math.round(b * 50) / 100 : 0);
   };
   const decide = (s, estado) => {
-    const tope = s.reparto.length ? capFor(s.reparto[0].vendedorId, s.gananciaBruta) : 0, tot = sum(s.reparto, r => Number(r.monto) || 0), k = tot > tope && tot > 0 ? tope / tot : 1;
-    const reparto = Object.fromEntries(s.reparto.map(r => [r.vendedorId, Math.round((Number(r.monto) || 0) * k * 100) / 100]));
+    // el BDC cobra su monto fijo tal cual; el tope se aplica a los vendedores, sobre lo que queda
+    const fijo = (r) => !!r.bdc && esBdc(r.vendedorId), vend = s.reparto.filter(r => !fijo(r)), bdc = sum(s.reparto.filter(fijo), r => r.monto);
+    const tot = sum(vend, r => r.monto), tope = !vend.length ? 0 : esBdc(vend[0].vendedorId) ? tot : Math.max(0, capFor(vend[0].vendedorId, s.gananciaBruta) - bdc), k = tot > tope && tot > 0 ? tope / tot : 1;
+    const reparto = Object.fromEntries(s.reparto.map(r => [r.vendedorId, Math.round((Number(r.monto) || 0) * (fijo(r) ? 1 : k) * 100) / 100]));
     return db.doc('aprobaciones/' + s.id).set({ estado, reparto, por: state.uid, cuando: Date.now() })
       .catch(e => showStatus('No se pudo guardar la aprobación: ' + (e && e.message || 'error')));
   };
@@ -2033,23 +2041,26 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   function fillAdd() {
     const a = $('rAdd'); const cur = a.value;
     const opts = activeSellers().filter(v => !draft.some(d => d.vid === v.id));
-    a.replaceChildren(...(opts.length ? opts.map(v => el('option', { value: v.id, text: v.nombre })) : [el('option', { value: '', text: activeSellers().length ? 'Ya están todos en la venta' : 'No hay vendedores activos' })]));
+    a.replaceChildren(...(opts.length ? opts.map(v => el('option', { value: v.id, text: v.nombre + (esBdc(v.id) ? ' · BDC' : '') })) : [el('option', { value: '', text: activeSellers().length ? 'Ya están todos en la venta' : 'No hay vendedores activos' })]));
     if (opts.some(v => v.id === cur)) a.value = cur;
     $('rAddBtn').disabled = !opts.length;
   }
   // lo que se reparte es por venta, no por vendedor: lo marcan el plan del vendedor principal (el primero) y el Broker Fee.
   // Las partes de todos tienen que sumar exactamente esa cifra: ni más ni menos.
-  const saleCap = () => { if (!draft.length) return 0; const b = brutaVal(), c = capFor(draft[0].vid, b); return b > 0 ? Math.min(c, b) : c; };
+  // El monto fijo del BDC sale de ahí; los vendedores se reparten lo que queda. En draft los vendedores van siempre antes que los BDC.
+  const vendDraft = () => draft.filter(d => !d.bdc), bdcSum = () => sum(draft.filter(d => d.bdc), d => d.monto);
+  const saleCap = () => { const v = vendDraft(); if (!v.length) return 0; const b = brutaVal(), c = capFor(v[0].vid, b); return b > 0 ? Math.min(c, b) : c; };
   const repartoErr = () => {
     const t = draftSum(), cap = saleCap(), dif = Math.round((t - cap) * 100) / 100;
-    if (!draft.length || !dif) return '';
+    if (!vendDraft().length || !dif) return '';
+    if (bdcSum() >= cap) return `El BDC se llevaría ${money(bdcSum())} y en esta venta se reparten ${money(cap)}: baja su monto`;
     return `Las partes suman ${money(t)} y deben sumar ${money(cap)}: ${dif > 0 ? 'sobran' : 'faltan'} ${money(Math.abs(dif))}`;
   };
   function equalSplit() {
-    const n = draft.length; if (!n) return;
-    const lim = saleCap();
+    const l = vendDraft(), n = l.length; if (!n) return;
+    const lim = Math.max(0, Math.round((saleCap() - bdcSum()) * 100) / 100);
     const base = Math.floor(lim * 100 / n) / 100;
-    draft.forEach((d, i) => { d.monto = i ? base : Math.round((lim - base * (n - 1)) * 100) / 100; });
+    l.forEach((d, i) => { d.monto = i ? base : Math.round((lim - base * (n - 1)) * 100) / 100; });
   }
   // tope del vendedor junto al título: cambia según el Broker Fee que se va escribiendo
   function renderTope() {
@@ -2061,17 +2072,23 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     renderTope();
     const b = brutaVal(), t = draftSum(), r = $('rResumen'), err = repartoErr();
     r.className = err ? 'err' : '';
-    r.textContent = !draft.length ? 'Añade al menos un vendedor' : err || (b > 0 ? `Repartido ${money(t)}${state.isAdmin ? ` de ${money(b)} · ganancia bruta de la compañía ${money(b - t)}` : ''}` : `Repartido ${money(t)} · falta el Broker Fee`);
+    r.textContent = !vendDraft().length ? 'Añade al menos un vendedor' : err || (b > 0 ? `Repartido ${money(t)}${state.isAdmin ? ` de ${money(b)} · ganancia bruta de la compañía ${money(b - t)}` : ''}` : `Repartido ${money(t)} · falta el Broker Fee`);
     $('rRows').querySelectorAll('input').forEach(x => x.classList.toggle('invalid', !!err));
   }
   function renderReparto() {
     $('rRows').replaceChildren(...draft.map((d, i) => {
       const cap = saleCap();
       const inp = el('input', { type: 'number', min: '0', step: '0.01', inputmode: 'decimal', value: d.monto, id: 'rep-' + d.vid, 'aria-label': 'Parte de ' + vendName(d.vid) });
-      inp.addEventListener('input', () => { d.monto = Number(inp.value) || 0; repartoResumen(); });
+      inp.addEventListener('input', () => {
+        d.monto = Math.max(0, Number(inp.value) || 0);
+        // al escribir lo del BDC, lo de los vendedores se ajusta solo
+        if (d.bdc) { equalSplit(); vendDraft().forEach(x => { $('rep-' + x.vid).value = x.monto; }); }
+        repartoResumen();
+      });
+      if (d.bdc) { inp.placeholder = 'Monto fijo'; if (!d.monto) inp.value = ''; }
       const fixed = !state.isAdmin && d.vid === meId();
       return el('div', { class: 'rrow' }, [
-        el('div', { class: 'nm' }, [vendName(d.vid) + (d.vid === meId() ? ' (tú)' : ''), el('span', { class: 'sub', text: i ? (PLANES[planOf(d.vid)] || 'Sin plan') : `${PLANES[planOf(d.vid)] || 'Sin plan'} · a repartir ${money(cap)}${draft.length > 1 ? ' · se le cuenta la venta' : ''}` })]),
+        el('div', { class: 'nm' }, [vendName(d.vid) + (d.vid === meId() ? ' (tú)' : ''), el('span', { class: 'sub', text: d.bdc ? 'BDC · monto fijo, no cambia con el Broker Fee' : i ? (PLANES[planOf(d.vid)] || 'Sin plan') : `${PLANES[planOf(d.vid)] || 'Sin plan'} · a repartir ${money(cap)}${vendDraft().length > 1 ? ' · se le cuenta la venta' : ''}` })]),
         inp,
         fixed ? el('span') : el('button', { class: 'btn danger small', type: 'button', text: 'Quitar', onclick: () => { draft = draft.filter(x => x !== d); equalSplit(); renderReparto(); } })
       ]);
@@ -2081,18 +2098,19 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   }
   function addSeller(vid) {
     if (!vid || !planOf(vid) || draft.some(d => d.vid === vid)) return false;
-    draft.push({ vid, monto: 0 }); equalSplit();
+    if (esBdc(vid)) draft.push({ vid, monto: 0, bdc: true }); else draft.splice(vendDraft().length, 0, { vid, monto: 0 });
+    equalSplit();
     return true;
   }
   function ensureDraft() {
     const before = draft.length;
     draft = draft.filter(d => planOf(d.vid) && profileById(d.vid));
     let changed = draft.length !== before;
-    if (!state.isAdmin && meId() && myProfile() && planOf(meId()) && !draft.some(d => d.vid === meId())) { draft.unshift({ vid: meId(), monto: capFor(meId(), brutaVal()) }); changed = true; }
+    if (!state.isAdmin && meId() && myProfile() && planOf(meId()) && !esBdc(meId()) && !draft.some(d => d.vid === meId())) { draft.unshift({ vid: meId(), monto: capFor(meId(), brutaVal()) }); changed = true; }
     if (!editing && draft.length && saleCap() !== capVisto) { equalSplit(); changed = true; }   // cambió la tarifa o el plan
     if (changed || $('rRows').childElementCount !== draft.length) renderReparto();
   }
-  $('rAddBtn').addEventListener('click', () => { if (addSeller($('rAdd').value)) renderReparto(); });
+  $('rAddBtn').addEventListener('click', () => { const v = $('rAdd').value; if (!addSeller(v)) return; renderReparto(); if (esBdc(v)) $('rep-' + v).focus(); });
   // al cambiar la ganancia bruta puede cambiar lo que se reparte: se recalcula el reparto
 
   $('sBruta').addEventListener('input', () => {
@@ -2199,20 +2217,22 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   // ---------- el monto del cheque corrige el Broker Fee ----------
   // El Broker Fee pasa a ser siempre lo que trajo el cheque. Si trajo menos, los vendedores cobran lo que digan las reglas de pago
   // con ese Broker Fee, repartido en la misma proporción y sin subir nunca; si trajo más, cobran lo mismo.
+  // El BDC cobra siempre su monto fijo.
   // Lo que había antes queda en antesCheque, para poder deshacer.
   function ajusteCheque(s, m) {
     const cents = (v) => Math.round(v * 100), a = s.antesCheque;
     const antes = a || { bruta: s.gananciaBruta, reparto: s.reparto.map(r => ({ ...r })), pagado: Object.fromEntries(s.reparto.map(r => [r.vendedorId, shareOf(s, r.vendedorId)])) };
-    const ids = antes.reparto.map(r => r.vendedorId), tiene = ids.map(id => cents(Number(antes.pagado[id]) || 0)), total = tiene.reduce((x, y) => x + y, 0);
+    const paga = (r) => cents(Number(antes.pagado[r.vendedorId]) || 0), fijos = antes.reparto.filter(r => r.bdc), fijo = fijos.reduce((x, r) => x + paga(r), 0);
+    const vend = antes.reparto.filter(r => !r.bdc), ids = vend.map(r => r.vendedorId), tiene = vend.map(paga), total = tiene.reduce((x, y) => x + y, 0);
     let queda = total;
     if (ids.length && antes.bruta > 0 && m < antes.bruta) {
       // quien ya no tiene plan no tiene regla que aplicar: baja lo mismo que bajó el cheque
-      const tope = tarifaOf(ids[0]) == null ? total * m / antes.bruta : cents(capFor(ids[0], m));
-      queda = Math.min(total, Math.round(tope));
+      const tope = tarifaOf(ids[0]) == null || esBdc(ids[0]) ? (total + fijo) * m / antes.bruta : cents(capFor(ids[0], m));
+      queda = Math.min(total, Math.max(0, Math.round(tope) - fijo));
     }
     const partes = tiene.map(v => total ? Math.floor(v * queda / total) : 0);
     if (partes.length) partes[0] += queda - partes.reduce((x, y) => x + y, 0);   // los centavos sueltos, al primero: la suma es exacta
-    return { antes, cambia: cents(m) !== cents(antes.bruta), baja: queda < total, pago: Object.fromEntries(ids.map((id, i) => [id, partes[i] / 100])), total: queda / 100, antesTotal: total / 100 };
+    return { antes, cambia: cents(m) !== cents(antes.bruta), baja: queda < total, pago: Object.fromEntries([...ids.map((id, i) => [id, partes[i] / 100]), ...fijos.map(r => [r.vendedorId, paga(r) / 100])]), total: (queda + fijo) / 100, antesTotal: (total + fijo) / 100 };
   }
   const ponAprob = (s, reparto) => {
     const ap = state.aprob[s.id]; if (!ap) return null;
@@ -2237,7 +2257,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     if (!x.cambia) return 'Coincide con el Broker Fee.';
     if (!(b > 0)) return `El Broker Fee queda en ${money(m)}.`;
     if (m > b) return `El Broker Fee sube de ${money(b)} a ${money(m)}. Los vendedores cobran lo mismo; la diferencia queda para la compañía.`;
-    return `El Broker Fee baja de ${money(b)} a ${money(m)}. ` + (x.baja ? Object.entries(x.pago).map(([id, v]) => `${vendName(id)}: ${money(Number(x.antes.pagado[id]) || 0)} → ${money(v)}`).join(' · ') + '.' : 'Los vendedores cobran lo mismo.')
+    return `El Broker Fee baja de ${money(b)} a ${money(m)}. ` + (x.baja ? x.antes.reparto.map(r => [r, Number(x.antes.pagado[r.vendedorId]) || 0, x.pago[r.vendedorId]]).map(([r, a, v]) => r.bdc ? `${nombreParte(r)}: ${money(v)}, igual` : `${nombreParte(r)}: ${money(a)} → ${money(v)}`).join(' · ') + '.' : 'Los vendedores cobran lo mismo.')
       + ` Compañía: ${money(b - x.antesTotal)} → ${money(m - x.total)}.`;
   }
   const abrirNumero = (s) => {
@@ -2356,10 +2376,10 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     const requests = vs.filter(v => !v.manual && !planOf(v.id) && !partsOf(v.id).length);
     const esAdmin = (v) => state.nube && v.rol === 'admin';
     const sinPlan = vs.filter(v => !planOf(v.id) && !esAdmin(v)).length;
-    $('aPlanWrap').hidden = state.nube && $('aRol').value === 'admin';
+    $('aPlanWrap').hidden = state.nube && $('aRol').value !== 'vendedor';
     if (state.nube) {
-      $('usuariosLbl').textContent = 'Cada persona entra con su cuenta de Google, usando el correo que aparece aquí. Un administrador ve y cambia todo; un vendedor solo ve lo suyo.';
-      $('aRolNota').textContent = $('aRol').value === 'admin' ? 'Un administrador puede ver y cambiar todo: ventas, pagos, tarifas y usuarios.' : '';
+      $('usuariosLbl').textContent = 'Cada persona entra con su cuenta de Google, usando el correo que aparece aquí. Un administrador ve y cambia todo; un vendedor o un BDC solo ve lo suyo.';
+      $('aRolNota').textContent = $('aRol').value === 'admin' ? 'Un administrador puede ver y cambiar todo: ventas, pagos, tarifas y usuarios.' : $('aRol').value === 'bdc' ? 'Un BDC cobra el monto fijo que se escriba en cada venta. No tiene plan, no reporta ventas y no entra en los rankings.' : '';
     }
     $('eqBadge').hidden = !sinPlan; $('eqBadge').textContent = sinPlan;
     const fail = (e) => showStatus('No se pudo guardar: ' + (e && e.message || 'error'));
@@ -2388,9 +2408,16 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       // tipo de usuario: solo se elige en los usuarios creados aquí; el cambio vale desde la próxima vez que esa persona abra la página
       let tipo = el('span', { text: 'Vendedor' });
       if (v.manual) {
-        tipo = el('select', { id: 'rol-' + v.id, 'aria-label': 'Tipo de usuario de ' + (v.nombre || 'usuario') }, [el('option', { value: 'vendedor', text: 'Vendedor' }), el('option', { value: 'admin', text: 'Administrador' })]);
-        tipo.value = v.rol === 'admin' ? 'admin' : 'vendedor';
-        tipo.addEventListener('change', () => db.doc('vendedores/' + v.id).update({ rol: tipo.value }).catch(fail));
+        tipo = el('select', { id: 'rol-' + v.id, 'aria-label': 'Tipo de usuario de ' + (v.nombre || 'usuario') }, [el('option', { value: 'vendedor', text: 'Vendedor' }), el('option', { value: 'bdc', text: 'BDC' }), el('option', { value: 'admin', text: 'Administrador' })]);
+        tipo.value = v.rol === 'admin' ? 'admin' : esBdc(v.id) ? 'bdc' : 'vendedor';
+        tipo.addEventListener('change', async () => {
+          const r = tipo.value, plan = db.doc('planes/' + v.id);
+          try {
+            if (r === 'bdc') await plan.set({ plan: 'bdc', actualizado: Date.now() });
+            else if (esBdc(v.id)) await plan.delete();   // vuelve a vendedor: hay que elegirle plan
+            await db.doc('vendedores/' + v.id).update({ rol: r });
+          } catch (e) { fail(e); }
+        });
       }
       let cuenta;
       if (esAdmin(v) && !v.cuenta) cuenta = el('span', { class: 'pill', text: 'Entra con su Google' });
@@ -2424,7 +2451,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
           !v.manual && !planOf(v.id) && v.id !== meId() ? el('span', { class: 'sub', text: 'Dale acceso en el usuario que tenga ese correo.' }) : null]),
         el('td', {}, correoCell(v)),
         el('td', { class: 'solo-nube' }, tipo),
-        el('td', {}, esAdmin(v) && !planOf(v.id) ? '—' : sel),
+        el('td', {}, esBdc(v.id) ? 'Monto fijo en cada venta' : esAdmin(v) && !planOf(v.id) ? '—' : sel),
         el('td', {}, cuenta),
         el('td', { class: 'r', text: String(vv.filter(s => cuentaPara(s, v.id)).length) }),
         el('td', { class: 'r', text: money(sum(vv, gan)) }),
@@ -2436,7 +2463,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       const limpio = !partsOf(v.id).length && !pagadoA(v.id);
       return el('tr', {}, [
         el('td', {}, [v.nombre || 'Sin nombre', v.telefono ? el('span', { class: 'sub', text: v.telefono }) : null]),
-        el('td', { text: planOf(v.id) ? PLANES[planOf(v.id)] : 'Sin plan' }),
+        el('td', { text: esBdc(v.id) ? 'BDC' : planOf(v.id) ? PLANES[planOf(v.id)] : 'Sin plan' }),
         el('td', { text: new Date(v.baja).toLocaleDateString('es') }),
         el('td', { class: 'acts' }, el('div', { class: 'row-actions' }, [
           el('button', { class: 'btn small', type: 'button', text: 'Reactivar', onclick: () => db.doc('vendedores/' + v.id).update({ baja: null }).catch(fail) }),
@@ -2517,7 +2544,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     if (isLinked()) { $('pNombre').value = p.nombre || ''; $('perfilIntro').textContent = 'Tu perfil lo administra el administrador del equipo.'; }
     const pl = planOf(meId());
     $('pPlan').replaceChildren(pl
-      ? el('span', { class: 'pill', text: `${PLANES[pl]} · ganas ${money(state.tarifas[pl])} por venta` })
+      ? el('span', { class: 'pill', text: pl === 'bdc' ? 'BDC · ganas un monto fijo en cada venta' : `${PLANES[pl]} · ganas ${money(state.tarifas[pl])} por venta` })
       : el('span', { class: 'pill warn', text: p ? 'Pendiente: el administrador debe activar tu perfil' : 'Se asigna después de crear tu perfil' }));
     if (p) {
       const mias = partsOf(meId());
@@ -2628,7 +2655,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     $('sBruta').value = s.gananciaBruta || ''; $('sStock').value = s.stock || ''; $('sNota').value = s.nota || '';
     const pi = Number(s.prestamoInterno) || 0, pd = Number(s.prestamoDealer) || 0;
     $('sPTipo').value = pi > 0 ? 'interno' : pd > 0 ? 'dealer' : 'no'; $('sPMonto').value = pi || pd || ''; $('sPMontoWrap').hidden = !prestTipo();
-    draft = s.reparto.map(r => ({ vid: r.vendedorId, monto: Number(r.monto) || 0 }));
+    draft = s.reparto.map(r => ({ vid: r.vendedorId, monto: Number(r.monto) || 0, ...(r.bdc ? { bdc: true } : {}) }));
     renderReparto();
     $('sSubmit').textContent = 'Guardar cambios'; $('sCancel').hidden = false; syncSaleForm();
     formMsg('sMsg', `Editando la venta de ${s.cliente || 'cliente sin nombre'}. Cambia lo que necesites y guarda.`);
@@ -2652,16 +2679,18 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     if (pTipo && !pMonto) return fieldErr('sPMonto', 'Escribe el monto del préstamo o elige «Sin préstamo».');
     if (!(bruta > 0)) return fieldErr('sBruta', 'Escribe el Broker Fee de la venta.');
     if (bruta > 5000) return fieldErr('sBruta', 'El Broker Fee de una venta no puede pasar de $5,000.');
-    if (!draft.length) return formMsg('sMsg', 'Añade al menos un vendedor a la venta.', true);
+    if (!state.isAdmin && esBdc(meId())) return formMsg('sMsg', 'Un BDC no reporta ventas: te añade el vendedor en la suya.', true);
+    if (!vendDraft().length) return formMsg('sMsg', 'Añade al menos un vendedor a la venta.', true);
     if (!state.isAdmin && !draft.some(d => d.vid === meId())) return formMsg('sMsg', 'Debes participar en la venta que reportas.', true);
-    for (const d of draft) {
+    for (const d of [...draft].reverse()) {   // primero el BDC: si falta su monto, es lo que hay que escribir
+      if (bdcSum() >= saleCap() && !d.bdc) break;   // lo explica repartoErr
       if (!(d.monto > 0)) return formMsg('sMsg', `Pon cuánto le toca a ${vendName(d.vid)}, o quítalo de la venta.`, true);
     }
     // una venta ya aprobada conserva su reparto si solo se corrigen otros datos (cliente, teléfono, nota…)
     const intacta = editing && estadoDe(editing) === 'aprobada' && Number(editing.gananciaBruta) === bruta && editing.reparto.length === draft.length
       && draft.every((d, i) => editing.reparto[i].vendedorId === d.vid && Number(editing.reparto[i].monto) === d.monto);
     if (repartoErr() && !intacta) return formMsg('sMsg', repartoErr() + '. Corrige el reparto para guardar la venta.', true);
-    const reparto = draft.map(d => ({ vendedorId: d.vid, monto: d.monto }));
+    const reparto = draft.map(d => ({ vendedorId: d.vid, monto: d.monto, ...(d.bdc ? { bdc: true } : {}) }));
     // toda venta se paga con cheque: queda pendiente hasta que el administrador declare si se pagó
     const doc = { fecha, cliente, telefono: $('sTel').value.trim(), deal: $('sDeal').value.trim(), stock: $('sStock').value.trim(), gananciaBruta: bruta, reparto, metodo: 'cheque', chequeFecha: fecha, monto: draftSum(), prestamoDealer: pTipo === 'dealer' ? pMonto : 0, prestamoInterno: pTipo === 'interno' ? pMonto : 0, nota: $('sNota').value.trim(), creado: Date.now(), registradoPor: state.uid };
     const owner = state.isAdmin ? reparto[0].vendedorId : cuentaVentas();
@@ -2687,7 +2716,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       if (state.isAdmin) await db.doc('aprobaciones/' + ref.id).set({ estado: 'aprobada', reparto: Object.fromEntries(reparto.map(r => [r.vendedorId, r.monto])), por: state.uid, cuando: Date.now() });
       if (pdfNuevo) formMsg('sMsg', 'Subiendo el PDF…');
       const aviso = await guardarPdf(`${ventasPath(owner)}/${ref.id}`, pdfNuevo, false);
-      formMsg('sMsg', (state.isAdmin ? `Venta guardada y aprobada: ${money(draftSum())} repartidos entre ${reparto.length === 1 ? '1 vendedor' : reparto.length + ' vendedores'}.` : 'Venta enviada. Cuenta como ganancia cuando el administrador la apruebe.') + aviso, !!aviso);
+      formMsg('sMsg', (state.isAdmin ? `Venta guardada y aprobada: ${money(draftSum())} repartidos entre ${reparto.length === 1 ? '1 vendedor' : reparto.length + (bdcSum() ? ' personas' : ' vendedores')}.` : 'Venta enviada. Cuenta como ganancia cuando el administrador la apruebe.') + aviso, !!aviso);
       resetSaleForm();
     } catch (err) { formMsg('sMsg', 'No se pudo guardar: ' + (err && err.message || 'error') + '. Intenta de nuevo.', true); }
     $('sSubmit').disabled = false;
@@ -2749,13 +2778,13 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     if (!nombre) return formMsg('aMsg', 'Escribe el nombre del vendedor.', true);
     if (!okCorreo(correo)) return formMsg('aMsg', 'Escribe el correo con el que va a entrar.', true);
     if (state.profiles.some(p => p.manual && !p.baja && normCorreo(p.correo) === correo)) return formMsg('aMsg', 'Ya hay un usuario con ese correo.', true);
-    const admin = state.nube && $('aRol').value === 'admin';
-    if (!admin && !PLANES[plan]) return formMsg('aMsg', 'Elige su plan.', true);
+    const rol = state.nube ? $('aRol').value : 'vendedor', admin = rol === 'admin', bdc = rol === 'bdc';
+    if (!admin && !bdc && !PLANES[plan]) return formMsg('aMsg', 'Elige su plan.', true);
     $('aSubmit').disabled = true;
     try {
-      const ref = await db.collection('vendedores').add({ nombre, correo, telefono, manual: true, creado: Date.now(), ...(state.nube ? { rol: admin ? 'admin' : 'vendedor' } : {}) });
-      if (!admin) await db.doc('planes/' + ref.id).set({ plan, actualizado: Date.now() });
-      formMsg('aMsg', `${admin ? 'Administrador' : 'Usuario'} creado: ${nombre}. Compártele la página a ${correo} para que pueda entrar.`);
+      const ref = await db.collection('vendedores').add({ nombre, correo, telefono, manual: true, creado: Date.now(), ...(state.nube ? { rol } : {}) });
+      if (!admin) await db.doc('planes/' + ref.id).set({ plan: bdc ? 'bdc' : plan, actualizado: Date.now() });
+      formMsg('aMsg', `${admin ? 'Administrador' : bdc ? 'BDC' : 'Usuario'} creado: ${nombre}. Compártele la página a ${correo} para que pueda entrar.`);
       if (state.nube) { $('aRol').value = 'vendedor'; renderEquipo(); }
       $('aNombre').value = ''; $('aTel').value = ''; $('aCorreo').value = ''; $('aNombre').focus();
     } catch (err) { formMsg('aMsg', 'No se pudo guardar: ' + (err && err.message || 'error'), true); }
@@ -2865,7 +2894,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   const toSales = (vid, docs) => Object.values(conLotes(docs)).filter(s => !s.borrada).filter(validSale).map(s => ({
     ...s, owner: vid, monto: Number(s.monto) || 0, gananciaBruta: Number(s.gananciaBruta) || 0,
     reparto: Array.isArray(s.reparto)
-      ? s.reparto.filter(r => r && typeof r.vendedorId === 'string').slice(0, 20).map(r => ({ vendedorId: r.vendedorId, monto: Number(r.monto) || 0 }))
+      ? s.reparto.filter(r => r && typeof r.vendedorId === 'string').slice(0, 20).map(r => ({ vendedorId: r.vendedorId, monto: Number(r.monto) || 0, ...(r.bdc ? { bdc: true } : {}) }))
       : [{ vendedorId: vid, monto: Number(s.ganancia) || 0 }]
   }));
   function watchVentas(vid) {
@@ -3058,7 +3087,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       render();
     }, () => {});
     db.collection('planes').onSnapshot(snap => {
-      state.planes = Object.fromEntries(snap.docs.map(clean).filter(p => PLANES[p.plan]).map(p => [p.id, p.plan]));
+      state.planes = Object.fromEntries(snap.docs.map(clean).filter(p => PLANES[p.plan] || p.plan === 'bdc').map(p => [p.id, p.plan]));
       render();
     }, () => {});
 
