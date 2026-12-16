@@ -652,6 +652,7 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
 body:has(#tabEquipo:not([hidden])) .fig.hl .v.neg { color: var(--bad); }
 .chart text.monto { fill: var(--ink); font-weight: 700; }
 @media (min-width: 1000px) { body:has(#tabEquipo[hidden]) #figDisp .v.larga, body:has(#tabEquipo:not([hidden])) .fig.hl .v.larga { font-size: clamp(2.6rem, 4.4vw, 3.5rem); } }
+#figRent.aldia .k, #figRent.aldia #sRent { display: none; } #figRent.aldia .v { font-size: 1.55rem; line-height: 1.2; white-space: normal; text-wrap: balance; }
 .ficha { width: min(680px, calc(100vw - 32px)); max-height: min(86vh, 860px); padding: 0; border: 0; border-radius: 14px; background: var(--surface); color: var(--ink); box-shadow: 0 24px 70px rgba(20, 26, 51, .32); overflow: hidden; }
 .ficha[open] { display: flex; flex-direction: column; }
 .ficha::backdrop { background: rgba(20, 26, 51, .5); }
@@ -1589,7 +1590,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       rent.clave = ''; rent.dato = null;
       // el que paga su publicidad ve su costo, que ya está restado de lo disponible para cobrar
       const f = $('figRent'); f.hidden = !c; if (!c) return;
-      f.classList.remove('gana', 'pierde'); $('dRent').hidden = true;
+      f.classList.remove('gana', 'pierde', 'aldia'); $('dRent').hidden = true;
       const v = cargoDe(meId(), range);
       $('kRent').textContent = `Tu costo de publicidad ${pw}`;
       $('vRent').textContent = money(v ? -v : 0);
@@ -1604,13 +1605,15 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     if (rent.clave !== clave) { if (rent.clave.split('|').slice(0, 3).join() !== clave.split('|').slice(0, 3).join()) rent.dato = null; pedirRent(clave, range); }
     const d = rent.dato, f = $('figRent');
     f.hidden = !!d && d.aplica === false;
-    f.classList.toggle('gana', !!d && d.neto >= 0); f.classList.toggle('pierde', !!d && d.neto < 0);
+    // en positivo no se enseña la cifra, solo el aviso de que está al día; en negativo, cuánto le falta
+    const mal = !!d && d.neto < 0, alDia = !!d && !!d.aplica && !mal;
+    f.classList.toggle('gana', alDia); f.classList.toggle('aldia', alDia); f.classList.toggle('pierde', mal);
     $('kRent').textContent = `Qué tan rentable eres para la compañía ${pw}`;
-    $('vRent').textContent = d && d.aplica ? (d.neto > 0 ? '+' : '') + money(d.neto) : '—';
-    $('sRent').textContent = !d ? 'Calculando…' : d.error ? 'No se pudo calcular. Se intenta de nuevo en unos minutos.' : d.neto < 0 ? 'Lo que has dejado a la compañía aún no cubre tu parte de la publicidad' : 'Lo que has dejado a la compañía, después de restar tu parte de la publicidad';
+    $('vRent').textContent = alDia ? 'Por el momento estás al día con la empresa' : mal ? money(d.neto) : '—';
+    $('sRent').textContent = !d ? 'Calculando…' : d.error ? 'No se pudo calcular. Se intenta de nuevo en unos minutos.' : mal ? 'Lo que has dejado a la compañía aún no cubre tu parte de la publicidad' : '';
     const x = d && state.realAdmin && d.detalle;
     $('dRent').hidden = !x;
-    $('dRent').textContent = x ? `Solo el administrador ve esta línea: dejó ${money(x.bruta)} − su parte ${money(x.parte)} (publicidad ${money(x.gasto)} ÷ ${x.vendedores} vendedores)` : '';
+    $('dRent').textContent = x ? `Solo el administrador ve esta línea: ${money(d.neto)} = dejó ${money(x.bruta)} − su parte ${money(x.parte)} (publicidad ${money(x.gasto)} ÷ ${x.vendedores} vendedores)` : '';
   }
   // Los rankings de un vendedor: él solo recibe sus ventas, así que los totales de sus compañeros los da el servidor
   const rkg = { clave: '', rango: '', tot: null, error: false };

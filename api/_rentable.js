@@ -20,5 +20,5 @@ export function rentabilidad(rows, vid, desde, hasta) {
   let gasto = 0;
   for (const f of filas) { const x = f.i > desde ? f.i : desde, y = f.f < hasta ? f.f : hasta; if (x <= y) gasto += n(f.g) * dias(x, y) / dias(f.i, f.f); }
 
-  return { neto: c(bruta - gasto / activos.length), bruta: c(bruta), gasto: c(gasto), parte: c(gasto / activos.length), vendedores: activos.length, leido: n(estado.ok) };
+  return { neto: c(c(bruta) - c(gasto / activos.length)), bruta: c(bruta), gasto: c(gasto), parte: c(gasto / activos.length), vendedores: activos.length, leido: n(estado.ok) };
 }
