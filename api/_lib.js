@@ -62,7 +62,7 @@ export async function contexto(user) {
   let member = user.isAdmin || !!linked;
   if (!member && own && !own.baja) member = (await sql`select 1 from docs where path = ${'planes/' + user.uid} and not gone`).length > 0;
   const meId = linked ? linked.id : user.uid;
-  return { profiles, linked, own, member, meId, mine: new Set([user.uid, meId]), bdc: !user.isAdmin && (linked || own || {}).rol === 'bdc' };
+  return { profiles, linked, own, member, meId, mine: new Set([user.uid, meId]), bdc: !user.isAdmin && (linked || own || {}).rol === 'bdc', espectador: !user.isAdmin && (linked || own || {}).rol === 'espectador' };
 }
 
 // La primera vez que entra alguien cuyo correo de Google coincide con el de un usuario del equipo, queda vinculado solo.
@@ -117,6 +117,9 @@ export function visible(user, ctx, path, data) {
   if (!ctx.member) return null;
   const seg = path.split('/');
   if (seg[0] === 'fbads') return null;
+  // el espectador mira todo el equipo, menos la publicidad: ni el gasto ni lo que se cobra por ella, de donde se deduce
+  if (ctx.espectador && seg[0] === 'cargos') return null;
+  if (ctx.espectador && !(seg[0] === 'vendedores' && seg.length === 2)) return data;
   if (ctx.bdc) {
     if (seg[0] === 'config') return null;
     if (seg[0] === 'aprobaciones') return cadaUna(data, aprobBdc(ctx.mine));
@@ -145,6 +148,7 @@ export function visible(user, ctx, path, data) {
 export async function puedeEscribir(user, ctx, op, path, data) {
   if (user.isAdmin) return '';
   if (!ctx.member) return 'tu cuenta no está en el equipo';
+  if (ctx.espectador) return 'un espectador solo puede mirar';
   const seg = path.split('/');
   if (seg[0] === 'vendedores' && seg.length === 2 && seg[1] === user.uid && (op === 'set' || op === 'update')) {
     const extra = Object.keys(data).filter(k => !['nombre', 'telefono', 'correo', 'creado'].includes(k));

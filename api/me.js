@@ -7,6 +7,6 @@ export default async function handler(req, res) {
     const user = await getUser(req);
     if (!user) return send(res, 200, { ...base, user: null });
     const ctx = await autoVincular(user, await contexto(user));
-    send(res, 200, { ...base, user: { uid: user.uid, email: user.email, name: user.name, picture: user.picture, isAdmin: user.isAdmin, member: ctx.member } });
+    send(res, 200, { ...base, user: { uid: user.uid, email: user.email, name: user.name, picture: user.picture, isAdmin: user.isAdmin, member: ctx.member, espectador: ctx.espectador } });
   } catch (e) { fail(res, 500, 'no se pudo leer la sesión'); }
 }
