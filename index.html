@@ -893,6 +893,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   <section data-view="cheques" class="view" hidden>
     <div class="ventas-search">
       <input type="search" id="chqQ" placeholder="Buscar por número de negocio o de stock" aria-label="Buscar la venta de un cheque" autocomplete="off" spellcheck="false">
+      <button class="btn ghost" type="button" id="xlsChq">Exportar pendientes a Excel</button>
       <small id="chqQInfo" aria-live="polite"></small>
     </div>
     <div class="panel">
@@ -1836,7 +1837,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   }
   // ---------- exportar a Excel ----------
   // Arma un .xlsx (un zip de XML) en el navegador: los datos no salen de la página. Cada hoja: { nombre, cols: [[título, ancho, tipo]], filas }
-  // tipos: 't' texto, 'f' fecha AAAA-MM-DD, 'm' dinero. Todo va como valor, nunca como fórmula.
+  // tipos: 't' texto, 'f' fecha AAAA-MM-DD, 'm' dinero, 'n' número. Todo va como valor, nunca como fórmula.
   function libroXlsx(hojas) {
     const enc = new TextEncoder(), x = (v) => String(v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const letra = (i) => (i >= 26 ? letra(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + i % 26);
@@ -1846,6 +1847,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       const ref = letra(c) + f;
       if (tipo === 'f' && /^\d{4}-\d\d-\d\d$/.test(v)) return `<c r="${ref}" s="2"><v>${serie(v)}</v></c>`;
       if (tipo === 'm') return `<c r="${ref}" s="3"><v>${Math.round(Number(v) * 100) / 100 || 0}</v></c>`;
+      if (tipo === 'n') return `<c r="${ref}" s="0"><v>${Number(v) || 0}</v></c>`;
       return `<c r="${ref}" s="${tipo === 'h' ? 1 : 4}" t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`;
     };
     const cab = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', M = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', P = 'http://schemas.openxmlformats.org/package/2006';
@@ -1892,15 +1894,27 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       filas: lista.flatMap(s => s.reparto.map(r => [s.fecha, vendName(r.vendedorId), cuenta(s) ? shareOf(s, r.vendedorId) : '', s.cliente, s.deal, s.stock, s.gananciaBruta || '', estado(s), cheque(s)]))
     }];
   }
-  $('xlsBtn').addEventListener('click', () => {
-    if (!state.isAdmin) return;
+  // los cheques en espera, del más antiguo al más nuevo; un vendedor solo lleva los de sus ventas
+  function hojaPendientes() {
+    const t = today(), lista = allSales().filter(s => isPend(s) && involves(s)).sort((a, b) => a.fecha.localeCompare(b.fecha) || (Number(a.creado) || 0) - (Number(b.creado) || 0));
+    return [{
+      nombre: 'Cheques pendientes',
+      cols: [['Número de negocio', 19, 't'], ['Fecha de la venta', 17, 'f'], ['Número de stock', 17, 't'], ['Días en espera', 15, 'n'], ['Cliente', 26, 't'], ['Teléfono', 16, 't'], ['Vendedores', 28, 't'], ['Broker Fee', 13, 'm'], ['Monto', 13, 'm'], ['Préstamo interno', 17, 'm'], ['Estado', 16, 't'], ['Nota', 36, 't']],
+      filas: lista.map(s => [s.deal, s.fecha, s.stock, Math.max(0, diffDays(t, s.fecha)), s.cliente, s.telefono, s.reparto.map(r => vendName(r.vendedorId)).join(', '), s.gananciaBruta || '', s.monto, Number(s.prestamoInterno) || '', okSale(s) ? 'Cheque en espera' : 'Por aprobar', s.nota])
+    }];
+  }
+  function bajarXlsx(infoId, hacer, nombre, uno, varios) {
     try {
-      const hojas = hojasDeVentas(), n = hojas[0].filas.length, url = URL.createObjectURL(libroXlsx(hojas));
-      const a = el('a', { href: url, download: `ventas-${today()}.xlsx` }); document.body.append(a); a.click(); a.remove();
+      const hojas = hacer(), n = hojas[0].filas.length;
+      if (!n) { $(infoId).textContent = `No hay ${varios} para exportar`; return; }
+      const url = URL.createObjectURL(libroXlsx(hojas)), a = el('a', { href: url, download: `${nombre}-${today()}.xlsx` });
+      document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
-      $('ventasQInfo').textContent = `Excel descargado con ${n} ${n === 1 ? 'venta' : 'ventas'}`;
-    } catch (e) { $('ventasQInfo').textContent = 'No se pudo crear el Excel: ' + (e && e.message || 'error'); }
-  });
+      $(infoId).textContent = `Excel descargado con ${n} ${n === 1 ? uno : varios}`;
+    } catch (e) { $(infoId).textContent = 'No se pudo crear el Excel: ' + (e && e.message || 'error'); }
+  }
+  $('xlsBtn').addEventListener('click', () => { if (state.isAdmin) bajarXlsx('ventasQInfo', hojasDeVentas, 'ventas', 'venta', 'ventas'); });
+  $('xlsChq').addEventListener('click', () => bajarXlsx('chqQInfo', hojaPendientes, 'cheques-pendientes', 'cheque pendiente', 'cheques pendientes' ));
   $('chqQ').addEventListener('input', () => { delete lim.listos; delete lim.hist; renderCheques(); labelTables(); });
   $('ventasQ').addEventListener('input', () => { delete lim.ventas; renderVentas(); labelTables(); });
 
