@@ -652,7 +652,9 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
 body:has(#tabEquipo:not([hidden])) .fig.hl .v.neg { color: var(--bad); }
 .chart text.monto { fill: var(--ink); font-weight: 700; }
 @media (min-width: 1000px) { body:has(#tabEquipo[hidden]) #figDisp .v.larga, body:has(#tabEquipo:not([hidden])) .fig.hl .v.larga { font-size: clamp(2.6rem, 4.4vw, 3.5rem); } }
-body.soy-bdc #aReportar, body.soy-bdc .panel:has(> #saleForm) { display: none; }
+body.soy-bdc #aReportar, body.soy-bdc .cols:has(> .panel > #rankCarros), body.soy-bdc #figPrest, body.soy-bdc #prestPanel, body.soy-bdc .panel:has(> #saleForm) { display: none; }
+body.soy-bdc .figures > #figPend { grid-column: 1 / -1; }
+@media (min-width: 821px) { body.soy-bdc .figures > #figPend { grid-column: prest-start / pend-end; } }
 #figRent.aldia .k, #figRent.aldia #sRent { display: none; } #figRent.aldia .v { font-size: 1.55rem; line-height: 1.2; white-space: normal; text-wrap: balance; }
 .ficha { width: min(680px, calc(100vw - 32px)); max-height: min(86vh, 860px); padding: 0; border: 0; border-radius: 14px; background: var(--surface); color: var(--ink); box-shadow: 0 24px 70px rgba(20, 26, 51, .32); overflow: hidden; }
 .ficha[open] { display: flex; flex-direction: column; }
@@ -1075,7 +1077,12 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   const subs = {};
   const pref = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
 
-  const allSales = () => Object.values(state.ventasPorVend).flat();
+  // un BDC solo ve su propio monto: el servidor ya no le manda lo demás, y esto hace igual la vista del administrador cuando entra como él
+  const soyBdc = () => !state.isAdmin && esBdc(meId());
+  const soloMio = (s) => ({ ...s, oculta: true, gananciaBruta: 0, antesCheque: null, chequeMonto: null, prestamoDealer: 0, pdf: null, monto: shareOf(s, meId()),
+    reparto: s.reparto.map(r => r.vendedorId === meId() ? r : { ...r, monto: 0, oculto: true }) });
+  const allSales = () => { const l = Object.values(state.ventasPorVend).flat(); return soyBdc() ? l.filter(s => s.reparto.some(r => r.vendedorId === meId())).map(soloMio) : l; };
+  const prestTxt = (s, n = s.prestamoInterno) => s.oculta ? '' : ' ' + money(n);
   // una "parte" por cada vendedor que participa en una venta
   const allVentas = () => allSales().flatMap(s => s.reparto.map(r => ({ ...s, vendedorId: r.vendedorId, ganancia: r.monto })));
   const partsOf = (vid) => allVentas().filter(p => p.vendedorId === vid);
@@ -1157,7 +1164,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     renderLogin();
     $('todayLabel').textContent = parse(today()).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     $('tabEquipo').hidden = !state.isAdmin;
-    document.body.classList.toggle('soy-bdc', !state.isAdmin && esBdc(meId()));
+    document.body.classList.toggle('soy-bdc', soyBdc());
     syncToolbar();
     renderVendSelects();
     renderResumen();
@@ -1504,7 +1511,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       el('td', { text: names(s) }),
       el('td', { class: 'r', text: s.gananciaBruta ? money(s.gananciaBruta) : '—' }),
       el('td', { class: 'r' }, el('strong', { text: money(g) })),
-      el('td', {}, [el('span', { class: 'pill warn', text: waiting(s) ? 'Por aprobar' : 'Cheque en espera' }), debePrestamo(s) ? el('span', { class: 'sub', text: `Préstamo interno ${money(s.prestamoInterno)} por pagar` }) : null])
+      el('td', {}, [el('span', { class: 'pill warn', text: waiting(s) ? 'Por aprobar' : 'Cheque en espera' }), debePrestamo(s) ? el('span', { class: 'sub', text: `Préstamo interno${prestTxt(s)} por pagar` }) : null])
     ])));
   }
   alTocarTarjeta('pend', () => { pendOpen = !pendOpen; });
@@ -1740,7 +1747,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     }
 
     // dos rankings del periodo, visibles para todos: carros vendidos (cuenta al vendedor principal) y dinero ganado por el vendedor
-    const remoto = state.nube && !state.realAdmin, tot = remoto && meId() ? totalesEquipo(range) : null;
+    const remoto = state.nube && !state.realAdmin, tot = remoto && meId() && !soyBdc() ? totalesEquipo(range) : null;
     const rk = remoto ? (tot ? sortedProfiles().filter(v => tot[v.id] || (!v.baja && planOf(v.id))).map(v => ({ v, n: (tot[v.id] || [0])[0], d: (tot[v.id] || [0, 0])[1] })) : []) : vends.map(v => ({ v,
       n: allSales().filter(s => okSale(s) && inRange(s, range) && cuentaPara(s, v.id)).length,
       d: sum(partsOf(v.id).filter(s => okSale(s) && inRange(s, range)), gan) }));
@@ -1829,18 +1836,18 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
         dato('Estado', cancelada(s) ? pill('bad', 'Cancelada') : okSale(s) ? pill('', 'Aprobada') : waiting(s) ? pill('warn', 'Por aprobar') : pill('bad', 'Rechazada')),
         dato('Fecha', fmtDate(s.fecha)), dato('Número de deal', s.deal && String(s.deal)), dato('Número de stock', s.stock && String(s.stock)), dato('Teléfono', telLink(s)),
         dato('Registrada', fmtDate(regDate(s)) + (quienReg ? ' por ' + quienReg : '')), dato('Nota', s.nota)]),
-      el('section', {}, [el('h3', { text: 'PDF' }), state.nube && s.pdf
+      s.oculta ? null : el('section', {}, [el('h3', { text: 'PDF' }), state.nube && s.pdf
         ? el('div', { class: 'ficha-pdf' }, [el('span', { text: s.pdf.n || 'documento.pdf' }), el('div', { class: 'row-actions' }, [
           el('a', { class: 'btn small', href: pdfUrl(s), target: '_blank', rel: 'noopener', text: 'Abrir PDF' }), el('a', { class: 'btn ghost small', href: pdfUrl(s), download: s.pdf.n || 'documento.pdf', text: 'Descargar' })])])
         : el('p', { class: 'sub', text: 'Esta venta no tiene PDF.' + (state.nube && editar ? ' Toca Editar para añadirlo.' : '') })]),
       grupo('Ganancia', [
         dato('Broker Fee', s.gananciaBruta ? money(s.gananciaBruta) : ''), s.antesCheque ? dato('Broker Fee antes del cheque', money(s.antesCheque.bruta)) : null,
-        ...(cuenta ? s.reparto.map(r => dato(nombreParte(r) + (r.vendedorId === meId() ? ' (tú)' : ''), money(shareOf(s, r.vendedorId)))) : [dato('Vendedores', names(s))]),
+        ...(s.oculta ? [cuenta ? dato('Tu ganancia', money(shareOf(s, meId()))) : null, dato('Vendedores', s.reparto.filter(r => !r.bdc).map(nombreParte).join(', '))] : cuenta ? s.reparto.map(r => dato(nombreParte(r) + (r.vendedorId === meId() ? ' (tú)' : ''), money(shareOf(s, r.vendedorId)))) : [dato('Vendedores', names(s))]),
         cuenta && state.isAdmin && s.gananciaBruta ? dato('Compañía', money(brutaCia(s))) : null]),
       grupo('Préstamo', pi || pd ? [
-        pd ? dato('Del dealer', money(pd)) : null, pi ? dato('Interno', money(pi)) : null,
+        pd ? dato('Del dealer', money(pd)) : null, pi && !s.oculta ? dato('Interno', money(pi)) : null,
         pi ? dato('Estado del interno', c.prestamoSaldado ? pill('', 'Pagado') : pill(prestVencido(s) ? 'bad' : 'warn', 'Por pagar')) : null,
-        pi && !c.prestamoSaldado ? dato('Plazo para pagarlo', 'hasta el ' + fmtDate(limitePrest(s))) : null] : [dato('Tipo', 'Sin préstamo')]),
+        pi && !c.prestamoSaldado ? dato('Plazo para pagarlo', 'hasta el ' + fmtDate(limitePrest(s))) : null] : s.oculta ? [] : [dato('Tipo', 'Sin préstamo')]),
       estadoDe(s) === 'rechazada' ? null : grupo('Cheque', [
         dato('Estado', e === 'cobrado' ? pill('', 'Disponible') : e === 'rebotado' ? pill('bad', 'Cancelado') : pill('warn', 'En espera')),
         dato('Número de cheque', numCheque(s)), numCheque(s) && s.chequeMonto ? dato('Monto del cheque', money(s.chequeMonto)) : null, e !== 'pendiente' && chqCuando(s) ? dato(numCheque(s) && s.chequeRecibido ? 'Recibido el' : 'Declarado el', fmtDate(chqCuando(s))) : null]),
@@ -1878,9 +1885,9 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       return el('tr', abreFicha(s), [
         el('td', { class: 'num', text: fmtDate(s.fecha) }),
         el('td', {}, [nombreFicha(s), el('span', { class: 'sub', text: [s.telefono, s.deal && 'Deal ' + s.deal, s.stock && 'Stock ' + s.stock, numCheque(s) && 'Cheque No. ' + numCheque(s)].filter(Boolean).join(' · ') }), s.nota ? el('span', { class: 'sub', text: s.nota }) : null, pdfLink(s)]),
-        el('td', {}, s.reparto.map(r => el('span', { style: 'display:block;white-space:nowrap', text: `${nombreParte(r)}${r.vendedorId === meId() ? ' (tú)' : ''} · ${money(shareOf(s, r.vendedorId))}` }))),
+        el('td', {}, s.reparto.map(r => el('span', { style: 'display:block;white-space:nowrap', text: `${nombreParte(r)}${r.vendedorId === meId() ? ' (tú)' : ''}${r.oculto ? '' : ' · ' + money(shareOf(s, r.vendedorId))}` }))),
         el('td', { class: 'r' }, s.prestamoInterno > 0 || s.prestamoDealer > 0 ? [
-          s.prestamoInterno > 0 ? el('div', {}, [money(s.prestamoInterno), el('span', { class: 'sub', text: 'Interno' + ((state.chq[s.id] || {}).prestamoSaldado ? ' · pagado' : ' · por pagar') }),
+          s.prestamoInterno > 0 ? el('div', {}, [s.oculta ? null : money(s.prestamoInterno), el('span', { class: 'sub', text: 'Interno' + ((state.chq[s.id] || {}).prestamoSaldado ? ' · pagado' : ' · por pagar') }),
             state.isAdmin ? el('button', { class: 'btn ' + ((state.chq[s.id] || {}).prestamoSaldado ? 'ghost ' : '') + 'small', type: 'button', style: 'margin-top:4px', text: (state.chq[s.id] || {}).prestamoSaldado ? 'Deshacer pago' : 'Préstamo pagado', onclick: () => setSaldo(s, !(state.chq[s.id] || {}).prestamoSaldado) }) : null]) : null,
           s.prestamoDealer > 0 ? el('div', {}, [money(s.prestamoDealer), el('span', { class: 'sub', text: 'Del dealer' })]) : null
         ] : '—'),
@@ -1979,12 +1986,15 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   }
   // los cheques en espera, del más antiguo al más nuevo; un vendedor solo lleva los de sus ventas
   function hojaPendientes() {
+    const sinVer = soyBdc() ? ['Broker Fee', 'Préstamo interno'] : [];
     const t = today(), lista = allSales().filter(s => isPend(s) && involves(s)).sort((a, b) => a.fecha.localeCompare(b.fecha) || (Number(a.creado) || 0) - (Number(b.creado) || 0));
-    return [{
+    const hoja = {
       nombre: 'Cheques pendientes',
       cols: [['Número de negocio', 19, 't'], ['Fecha de la venta', 17, 'f'], ['Número de stock', 17, 't'], ['Días en espera', 15, 'n'], ['Cliente', 26, 't'], ['Teléfono', 16, 't'], ['Vendedores', 28, 't'], ['Broker Fee', 13, 'm'], ['Monto', 13, 'm'], ['Préstamo interno', 17, 'm'], ['Estado', 16, 't'], ['Nota', 36, 't']],
       filas: lista.map(s => [s.deal, s.fecha, s.stock, Math.max(0, diffDays(t, s.fecha)), s.cliente, s.telefono, s.reparto.map(r => vendName(r.vendedorId)).join(', '), s.gananciaBruta || '', s.monto, Number(s.prestamoInterno) || '', okSale(s) ? 'Cheque en espera' : 'Por aprobar', s.nota])
-    }];
+    };
+    const van = hoja.cols.map(c => !sinVer.includes(c[0]));
+    return [{ ...hoja, cols: hoja.cols.filter((_, i) => van[i]), filas: hoja.filas.map(f => f.filter((_, i) => van[i])) }];
   }
   // el nombre del archivo dice qué fechas lleva
   function nombreVentas() {
@@ -2354,7 +2364,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       row.append(el('td', { class: 'num', ...(numCheque(s) && s.chequeRecibido ? { 'data-nombre': 'Cheque recibido el' } : {}), text: fmtDate(chqCuando(s) || chqDate(s)) }));
       const debe = chqEst(s) === 'cobrado' && debePrestamo(s), saldo = chqEst(s) === 'cobrado' && Number(s.prestamoInterno) > 0 && !debe;
       row.append(el('td', {}, [el('span', { class: 'pill ' + (chqEst(s) === 'rebotado' ? 'bad' : debe ? 'warn' : ''), text: chqEst(s) === 'rebotado' ? 'Cancelado' : debe ? 'Préstamo interno por pagar' : 'Disponible para cobrar' }),
-        debe || saldo ? el('span', { class: 'sub', text: `Préstamo interno ${money(s.prestamoInterno)}${saldo ? ' · pagado' : ''}` }) : null]));
+        debe || saldo ? el('span', { class: 'sub', text: `Préstamo interno${prestTxt(s)}${saldo ? ' · pagado' : ''}` }) : null]));
       row.append(el('td', { class: 'acts' }, state.isAdmin ? el('div', { class: 'row-actions' }, [
         debe ? el('button', { class: 'btn small', type: 'button', text: 'Préstamo pagado', onclick: () => setSaldo(s, true) }) : null,
         saldo ? el('button', { class: 'btn ghost small', type: 'button', text: 'Préstamo no pagado', onclick: () => setSaldo(s, false) }) : null,
@@ -2413,9 +2423,10 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
         tipo.addEventListener('change', async () => {
           const r = tipo.value, plan = db.doc('planes/' + v.id);
           try {
+            const era = esBdc(v.id);
+            await db.doc('vendedores/' + v.id).update({ rol: r });   // primero el tipo: de él depende lo que el servidor le deja ver
             if (r === 'bdc') await plan.set({ plan: 'bdc', actualizado: Date.now() });
-            else if (esBdc(v.id)) await plan.delete();   // vuelve a vendedor: hay que elegirle plan
-            await db.doc('vendedores/' + v.id).update({ rol: r });
+            else if (era) await plan.delete();   // vuelve a vendedor: hay que elegirle plan
           } catch (e) { fail(e); }
         });
       }
@@ -2478,7 +2489,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   function renderPagos() {
     $('payPanel').hidden = !state.isAdmin;
     // un miembro anterior solo sigue en la lista de saldos si tiene ventas o pagos
-    const vs = sortedProfiles().filter(v => (v.baja ? false : planOf(v.id)) || partsOf(v.id).length || pagadoA(v.id));
+    const vs = sortedProfiles().filter(v => soyBdc() ? v.id === meId() : (v.baja ? false : planOf(v.id)) || partsOf(v.id).length || pagadoA(v.id));
     if (state.isAdmin) {
       const g = $('gVend'); const cur = g.value || state.vend;
       g.replaceChildren(...(vs.length ? vs.map(v => el('option', { value: v.id, text: `${v.nombre || 'Sin nombre'} · disponible ${money(disponibleDe(v.id))}` })) : [el('option', { value: '', text: 'Aún no hay vendedores' })]));

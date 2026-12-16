@@ -21,6 +21,7 @@ export default async function handler(req, res) {
     if (!user) return fail(res, 401, 'inicia sesión');
     const ctx = await contexto(user);
     if (!ctx.member) return fail(res, 403, 'tu cuenta no está en el equipo');
+    if (ctx.bdc) return fail(res, 403, 'un BDC no ve los rankings');
     const { desde, hasta } = req.query;
     if (!esDia(desde) || !esDia(hasta) || desde > hasta) return fail(res, 400, 'fechas no válidas');
     send(res, 200, { totales: ranking(await sql`select path, data from docs where not gone and coll not in ('pagos', 'fbads', 'cargos', 'config')`, desde, hasta) });

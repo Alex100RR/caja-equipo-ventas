@@ -62,7 +62,7 @@ export async function contexto(user) {
   let member = user.isAdmin || !!linked;
   if (!member && own && !own.baja) member = (await sql`select 1 from docs where path = ${'planes/' + user.uid} and not gone`).length > 0;
   const meId = linked ? linked.id : user.uid;
-  return { profiles, linked, own, member, meId, mine: new Set([user.uid, meId]) };
+  return { profiles, linked, own, member, meId, mine: new Set([user.uid, meId]), bdc: !user.isAdmin && (linked || own || {}).rol === 'bdc' };
 }
 
 // La primera vez que entra alguien cuyo correo de Google coincide con el de un usuario del equipo, queda vinculado solo.
@@ -89,12 +89,34 @@ export const collOf = (p) => p.slice(0, p.lastIndexOf('/'));
 
 const participa = (s, owner, mine) => Array.isArray(s.reparto) ? s.reparto.some(r => r && mine.has(r.vendedorId)) : mine.has(owner);
 
+// Un BDC solo ve su propio monto. De sus ventas no salen el Broker Fee, lo que ganan los demás, los montos de los préstamos ni el PDF, que puede traerlos.
+const cadaUna = (data, f) => data.lote && typeof data.lote === 'object' ? { ...data, lote: Object.fromEntries(Object.entries(data.lote).map(([k, v]) => [k, f(v)])) } : f(data);
+const ventaBdc = (mine) => (s) => {
+  if (!s || typeof s !== 'object') return s;
+  const { gananciaBruta, ganancia, antesCheque, chequeMonto, prestamoDealer, prestamoInterno, pdf, reparto, ...resto } = s;
+  const partes = (Array.isArray(reparto) ? reparto : []).filter(r => r && r.vendedorId).map(r => mine.has(r.vendedorId) ? r : { vendedorId: r.vendedorId, ...(r.bdc ? { bdc: true } : {}) });
+  return { ...resto, reparto: partes, monto: partes.reduce((t, r) => t + (Number(r.monto) || 0), 0), ...(Number(prestamoInterno) > 0 ? { prestamoInterno: true } : {}) };   // que hay un préstamo sí: de eso depende cuándo cobra
+};
+const aprobBdc = (mine) => (a) => {
+  if (!a || typeof a !== 'object') return a;
+  const { reparto, ganancia, ...resto } = a;
+  return { ...resto, reparto: Object.fromEntries(Object.entries(reparto || {}).filter(([id]) => mine.has(id))) };
+};
+
 // Lo que un usuario puede leer de un documento: el documento, una versión recortada, o null.
 export function visible(user, ctx, path, data) {
   if (user.isAdmin) return data;
   if (!ctx.member) return null;
   const seg = path.split('/');
   if (seg[0] === 'fbads') return null;
+  if (ctx.bdc) {
+    if (seg[0] === 'config') return null;
+    if (seg[0] === 'aprobaciones') return cadaUna(data, aprobBdc(ctx.mine));
+    if (seg[2] === 'ventas' && !data.borrada) {
+      if (!data.lote) return participa(data, seg[1], ctx.mine) ? ventaBdc(ctx.mine)(data) : null;
+      return cadaUna({ ...data, lote: Object.fromEntries(Object.entries(data.lote).filter(([, v]) => v && typeof v === 'object' && participa(v, seg[1], ctx.mine))) }, ventaBdc(ctx.mine));
+    }
+  }
   if (seg[0] === 'cargos') return ctx.mine.has(seg[1]) ? data : null;   // cada quien ve solo la publicidad que le cobran a él
   if (seg[0] === 'pagos') return ctx.mine.has(data.vendedorId) ? data : null;
   if (seg[0] === 'vendedores' && seg.length === 2) {
@@ -120,7 +142,7 @@ export async function puedeEscribir(user, ctx, op, path, data) {
     return extra.length ? 'no puedes cambiar ese dato de tu perfil' : '';
   }
   if (seg[0] === 'vendedores' && seg[2] === 'ventas' && seg[1] === user.uid) {
-    if ((ctx.linked || ctx.own || {}).rol === 'bdc') return 'un BDC no reporta ventas';
+    if (ctx.bdc) return 'un BDC no reporta ventas';
     if (op !== 'add') {
       const ap = await sql`select data from docs where path = ${'aprobaciones/' + seg[3]} and not gone`;
       if (ap.length && ap[0].data.estado === 'aprobada') return 'la venta ya está aprobada; solo el administrador puede cambiarla';
