@@ -4,7 +4,7 @@
 import { sql } from './_lib.js';
 import { hoyEn } from './_facebook.js';
 
-export const DESDE = '2026-12-01';   // lo anterior se dio por saldado
+import { DESDE } from './_ventas.js';   // lo anterior se dio por saldado
 
 export function calcular(filas, dias) {
   const fechas = Object.keys(dias).sort(), out = {};

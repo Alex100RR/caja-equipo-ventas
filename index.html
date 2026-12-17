@@ -1283,7 +1283,8 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   }
   const daysIn = (a, b) => diffDays(b, a) + 1;
   // gasto de una fila dentro de un rango: si la fila cubre varios días se reparte parejo por día
-  const fbIn = (r, [a, b]) => { const x = r.i > a ? r.i : a, y = r.f < b ? r.f : b; return x > y ? 0 : r.g * daysIn(x, y) / daysIn(r.i, r.f); };
+  const PUB_DESDE = '2026-12-01';   // la publicidad cuenta desde aquí, igual que en el servidor (DESDE en api/_ventas.js): lo anterior no se resta de nada
+  const fbIn = (r, [a, b]) => { const d = a > PUB_DESDE ? a : PUB_DESDE, x = r.i > d ? r.i : d, y = r.f < b ? r.f : b; return x > y ? 0 : r.g * daysIn(x, y) / daysIn(r.i, r.f); };
   let fbDraft = null, fbBusy = false, fbNote = null;
   // los mismos periodos de la app: tocar uno aquí es lo mismo que tocarlo arriba
   const FB_PER = [['hoy', 'Hoy'], ['semana', 'Esta semana'], ['mes', 'Este mes'], ['anio', 'Este año'], ['rango', 'Personalizado']];
@@ -1327,7 +1328,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       acts.replaceChildren();
       if (fbNote) formMsg('fbMsg', fbNote[0], fbNote[1]);
       else if (malas.length) formMsg('fbMsg', `${cuando ? `Último gasto leído: ${cuando}. ` : ''}Revisa la conexión con Facebook: ${malas.join('; ')}.`, true);
-      else if (cuando) formMsg('fbMsg', `Conectado con Facebook. Actualizado: ${cuando}, ${n} ${n === 1 ? 'cuenta publicitaria' : 'cuentas publicitarias'}. Se actualiza solo cada mañana y al abrir la app. Solo tú ves esta sección.`);
+      else if (cuando) formMsg('fbMsg', `Conectado con Facebook. Actualizado: ${cuando}, ${n} ${n === 1 ? 'cuenta publicitaria' : 'cuentas publicitarias'}. Se actualiza solo cada mañana y al abrir la app. El gasto cuenta desde el ${fmtDate(PUB_DESDE)}. Solo tú ves esta sección.`);
       else formMsg('fbMsg', fbSyncing ? 'Leyendo el gasto de tus cuentas desde enero. Puede tardar un par de minutos…' : 'La clave funciona, pero no tiene ninguna cuenta publicitaria asignada. Asígnalas al usuario del sistema en Meta y toca «Actualizar ahora».');
     } else if (fbDraft) {
       const d = fbDraft;

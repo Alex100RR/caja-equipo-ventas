@@ -1,7 +1,7 @@
 // Qué tan rentable es un vendedor para la compañía en un periodo. Solo para quien no paga su publicidad:
 //   ganancia bruta que dejó a la compañía  −  su parte del gasto de publicidad (gasto total ÷ vendedores activos)
 // Las reglas de las ventas son las mismas de la página: cuentan las aprobadas que no se cancelaron, y cada una es del primer vendedor.
-import { agrupar, ventasBuenas, num as n, esDia as dia, centavos as c } from './_ventas.js';
+import { agrupar, ventasBuenas, num as n, esDia as dia, centavos as c, DESDE } from './_ventas.js';
 const dias = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1;
 
 export function rentabilidad(rows, vid, desde, hasta) {
@@ -18,7 +18,7 @@ export function rentabilidad(rows, vid, desde, hasta) {
     .filter(f => dia(f.i) && dia(f.f) && f.f >= f.i && n(f.g) > 0 && (conectado ? f.api || f.f < estado.desde : !f.api));
   if (!filas.length) return null;   // sin gasto cargado no hay nada que restar
   let gasto = 0;
-  for (const f of filas) { const x = f.i > desde ? f.i : desde, y = f.f < hasta ? f.f : hasta; if (x <= y) gasto += n(f.g) * dias(x, y) / dias(f.i, f.f); }
+  for (const f of filas) { const x = [f.i, desde, DESDE].sort().pop(), y = f.f < hasta ? f.f : hasta; if (x <= y) gasto += n(f.g) * dias(x, y) / dias(f.i, f.f); }
 
   return { neto: c(c(bruta) - c(gasto / activos.length)), bruta: c(bruta), gasto: c(gasto), parte: c(gasto / activos.length), vendedores: activos.length, leido: n(estado.ok) };
 }

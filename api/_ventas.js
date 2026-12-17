@@ -1,4 +1,5 @@
 // Las ventas que cuentan, con las mismas reglas de la página: aprobadas, no canceladas ni borradas. Cada venta es del primer vendedor de su reparto.
+export const DESDE = '2026-12-01';   // la publicidad cuenta desde este día, para la compañía y para todos los vendedores
 export const num = (v) => Number(v) || 0;
 export const esDia = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
 export const centavos = (v) => Math.round(v * 100 + 1e-6) / 100;   // medio centavo siempre sube, igual que en la página
