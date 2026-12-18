@@ -62,7 +62,8 @@ export async function contexto(user) {
   let member = user.isAdmin || !!linked;
   if (!member && own && !own.baja) member = (await sql`select 1 from docs where path = ${'planes/' + user.uid} and not gone`).length > 0;
   const meId = linked ? linked.id : user.uid;
-  return { profiles, linked, own, member, meId, mine: new Set([user.uid, meId]), bdc: !user.isAdmin && ['bdc', 'asistente'].includes((linked || own || {}).rol), espectador: !user.isAdmin && (linked || own || {}).rol === 'espectador' };
+  return { profiles, linked, own, member, meId, mine: new Set([user.uid, meId]), bdc: !user.isAdmin && ['bdc', 'asistente'].includes((linked || own || {}).rol), espectador: !user.isAdmin && ['espectador', 'manager'].includes((linked || own || {}).rol),   // el Manager Assistant ve lo mismo que el espectador; la página le quita el Resumen
+    manager: !user.isAdmin && (linked || own || {}).rol === 'manager' };
 }
 
 // La primera vez que entra alguien cuyo correo de Google coincide con el de un usuario del equipo, queda vinculado solo.

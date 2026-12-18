@@ -653,7 +653,7 @@ body:has(#tabEquipo:not([hidden])) .fig.hl .v.neg { color: var(--bad); }
 .chart text.monto { fill: var(--ink); font-weight: 700; }
 @media (min-width: 1000px) { body:has(#tabEquipo[hidden]) #figDisp .v.larga, body:has(#tabEquipo:not([hidden])) .fig.hl .v.larga { font-size: clamp(2.6rem, 4.4vw, 3.5rem); } }
 body.soy-bdc #aReportar, body.soy-bdc .cols:has(> .panel > #rankCarros), body.soy-bdc #figPrest, body.soy-bdc #prestPanel, body.soy-bdc .panel:has(> #saleForm) { display: none; }
-body.espectador #tabEquipo, body.espectador #aReportar, body.espectador .panel:has(> #saleForm) { display: none; }
+body.manager nav.tabs [data-tab="resumen"], body.espectador #tabEquipo, body.espectador #aReportar, body.espectador .panel:has(> #saleForm) { display: none; }
 body.soy-bdc .figures > #figPend { grid-column: 1 / -1; }
 @media (min-width: 821px) { body.soy-bdc .figures > #figPend { grid-column: prest-start / pend-end; } }
 #figRent.aldia .k, #figRent.aldia #sRent { display: none; } #figRent.aldia .v { font-size: 1.55rem; line-height: 1.2; white-space: normal; text-wrap: balance; }
@@ -992,7 +992,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
           <label class="f">Nombre<input type="text" id="aNombre" autocomplete="off"></label>
           <label class="f">Correo con el que entra<input type="email" id="aCorreo" inputmode="email" autocomplete="off" placeholder="nombre@correo.com"></label>
           <label class="f">Teléfono<input type="tel" id="aTel" inputmode="tel" autocomplete="off" placeholder="Opcional"></label>
-          <label class="f solo-nube">Tipo de usuario<select id="aRol"><option value="vendedor">Vendedor</option><option value="asistente">Asistente</option><option value="bdc">BDC</option><option value="espectador">Espectador</option><option value="admin">Administrador</option></select></label>
+          <label class="f solo-nube">Tipo de usuario<select id="aRol"><option value="vendedor">Vendedor</option><option value="asistente">Asistente</option><option value="bdc">BDC</option><option value="espectador">Espectador</option><option value="manager">Manager Assistant</option><option value="admin">Administrador</option></select></label>
           <label class="f" id="aPlanWrap">Plan<select id="aPlan"></select></label>
           <div class="form-actions"><button class="btn" type="submit" id="aSubmit">Crear usuario</button></div>
         </div>
@@ -1081,7 +1081,10 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   // un BDC o un asistente solo ve su propio monto: el servidor ya no le manda lo demás, y esto hace igual la vista del administrador cuando entra como él
   // Espectador: ve la app como el administrador, con todo el equipo, pero no cambia nada y no ve la publicidad (el servidor tampoco se la manda).
   const edita = () => state.isAdmin && !state.espect;
-  const esEspect = (v) => !!v && v.rol === 'espectador';
+  // Manager Assistant: un espectador que además no tiene la pestaña Resumen; solo Ventas, Cheques y Pagos.
+  const MIRA = { espectador: 'Espectador', manager: 'Manager Assistant' };
+  const esEspect = (v) => !!v && !!MIRA[v.rol], miraDe = (v) => MIRA[(v || {}).rol] || 'Espectador';
+  const soyMgr = () => state.espect && (profileById(meId()) || {}).rol === 'manager';
   // de un vendedor que paga su publicidad no se le enseña lo disponible: comparándolo con sus ventas se sabría cuánto se gasta
   const ocultaDisp = (vid) => state.espect && planOf(vid) === 'con_publicidad';
   const soyBdc = () => !state.isAdmin && esAux(meId());   // BDC o asistente
@@ -1174,7 +1177,8 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     renderLogin();
     $('todayLabel').textContent = parse(today()).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     $('tabEquipo').hidden = !state.isAdmin;
-    document.body.classList.toggle('soy-bdc', soyBdc()); document.body.classList.toggle('espectador', state.espect);
+    document.body.classList.toggle('soy-bdc', soyBdc()); document.body.classList.toggle('espectador', state.espect); document.body.classList.toggle('manager', soyMgr());
+    if (soyMgr() && state.entered && state.tab === 'resumen') setTab('ventas');
     syncToolbar();
     renderVendSelects();
     renderResumen();
@@ -2406,8 +2410,8 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     const sinPlan = vs.filter(v => !planOf(v.id) && !esAdmin(v) && !esEspect(v)).length;
     $('aPlanWrap').hidden = state.nube && $('aRol').value !== 'vendedor';
     if (state.nube) {
-      $('usuariosLbl').textContent = 'Cada persona entra con su cuenta de Google, usando el correo que aparece aquí. Un administrador ve y cambia todo; un espectador mira sin cambiar nada y sin ver la publicidad; un vendedor, un asistente o un BDC solo ve lo suyo.';
-      $('aRolNota').textContent = $('aRol').value === 'admin' ? 'Un administrador puede ver y cambiar todo: ventas, pagos, tarifas y usuarios.' : $('aRol').value === 'bdc' ? 'Un BDC cobra el monto fijo que se escriba en cada venta. No tiene plan, no reporta ventas y no entra en los rankings.' : $('aRol').value === 'asistente' ? 'Un asistente es un vendedor auxiliar: cobra el monto que se escriba en cada venta y, si el Broker Fee baja, baja en la misma proporción que el del vendedor. No tiene plan, no reporta ventas y no entra en los rankings.' : $('aRol').value === 'espectador' ? 'Un espectador ve las ventas, los cheques, los pagos y lo que gana la compañía, pero no puede cambiar nada. No ve el gasto de publicidad ni la pestaña Equipo.' : '';
+      $('usuariosLbl').textContent = 'Cada persona entra con su cuenta de Google, usando el correo que aparece aquí. Un administrador ve y cambia todo; un espectador mira sin cambiar nada y sin ver la publicidad; un Manager Assistant mira solo ventas, cheques y pagos; un vendedor, un asistente o un BDC solo ve lo suyo.';
+      $('aRolNota').textContent = $('aRol').value === 'admin' ? 'Un administrador puede ver y cambiar todo: ventas, pagos, tarifas y usuarios.' : $('aRol').value === 'bdc' ? 'Un BDC cobra el monto fijo que se escriba en cada venta. No tiene plan, no reporta ventas y no entra en los rankings.' : $('aRol').value === 'asistente' ? 'Un asistente es un vendedor auxiliar: cobra el monto que se escriba en cada venta y, si el Broker Fee baja, baja en la misma proporción que el del vendedor. No tiene plan, no reporta ventas y no entra en los rankings.' : $('aRol').value === 'espectador' ? 'Un espectador ve las ventas, los cheques, los pagos y lo que gana la compañía, pero no puede cambiar nada. No ve el gasto de publicidad ni la pestaña Equipo.' : $('aRol').value === 'manager' ? 'Un Manager Assistant solo ve las pestañas Ventas, Cheques y Pagos, de todo el equipo, y no puede cambiar nada. No ve el Resumen, el gasto de publicidad ni la pestaña Equipo.' : '';
     }
     $('eqBadge').hidden = !sinPlan; $('eqBadge').textContent = sinPlan;
     const fail = (e) => showStatus('No se pudo guardar: ' + (e && e.message || 'error'));
@@ -2436,7 +2440,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       // tipo de usuario: solo se elige en los usuarios creados aquí; el cambio vale desde la próxima vez que esa persona abra la página
       let tipo = el('span', { text: 'Vendedor' });
       if (v.manual) {
-        tipo = el('select', { id: 'rol-' + v.id, 'aria-label': 'Tipo de usuario de ' + (v.nombre || 'usuario') }, [el('option', { value: 'vendedor', text: 'Vendedor' }), el('option', { value: 'asistente', text: 'Asistente' }), el('option', { value: 'bdc', text: 'BDC' }), el('option', { value: 'espectador', text: 'Espectador' }), el('option', { value: 'admin', text: 'Administrador' })]);
+        tipo = el('select', { id: 'rol-' + v.id, 'aria-label': 'Tipo de usuario de ' + (v.nombre || 'usuario') }, [el('option', { value: 'vendedor', text: 'Vendedor' }), el('option', { value: 'asistente', text: 'Asistente' }), el('option', { value: 'bdc', text: 'BDC' }), el('option', { value: 'espectador', text: 'Espectador' }), el('option', { value: 'manager', text: 'Manager Assistant' }), el('option', { value: 'admin', text: 'Administrador' })]);
         tipo.value = v.rol === 'admin' || esEspect(v) ? v.rol : esAux(v.id) ? planOf(v.id) : 'vendedor';
         tipo.addEventListener('change', async () => {
           const r = tipo.value, plan = db.doc('planes/' + v.id);
@@ -2444,7 +2448,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
             const era = esAux(v.id);
             await db.doc('vendedores/' + v.id).update({ rol: r });   // primero el tipo: de él depende lo que el servidor le deja ver
             if (AUX[r]) await plan.set({ plan: r, actualizado: Date.now() });
-            else if (era || r === 'espectador' && planOf(v.id)) await plan.delete();   // el espectador no tiene plan, y a quien vuelve a vendedor hay que elegírselo
+            else if (era || MIRA[r] && planOf(v.id)) await plan.delete();   // el espectador no tiene plan, y a quien vuelve a vendedor hay que elegírselo
           } catch (e) { fail(e); }
         });
       }
@@ -2476,7 +2480,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       const canRemove = v.id !== meId();
       return el('tr', {}, [
         el('td', {}, [v.nombre || 'Sin nombre', v.telefono ? el('span', { class: 'sub', text: v.telefono }) : null,
-          v.id === meId() ? el('span', { class: 'sub', text: 'Tú' }) : esAdmin(v) ? el('span', { class: 'pill', text: 'Administrador' }) : esEspect(v) ? el('span', { class: 'pill mute', text: 'Espectador' }) : (!v.manual && !planOf(v.id) ? el('span', { class: 'pill warn', text: 'Pidió entrar' }) : (!planOf(v.id) ? el('span', { class: 'pill warn', text: 'Sin plan' }) : null)),
+          v.id === meId() ? el('span', { class: 'sub', text: 'Tú' }) : esAdmin(v) ? el('span', { class: 'pill', text: 'Administrador' }) : esEspect(v) ? el('span', { class: 'pill mute', text: miraDe(v) }) : (!v.manual && !planOf(v.id) ? el('span', { class: 'pill warn', text: 'Pidió entrar' }) : (!planOf(v.id) ? el('span', { class: 'pill warn', text: 'Sin plan' }) : null)),
           !v.manual && !planOf(v.id) && v.id !== meId() ? el('span', { class: 'sub', text: 'Dale acceso en el usuario que tenga ese correo.' }) : null]),
         el('td', {}, correoCell(v)),
         el('td', { class: 'solo-nube' }, tipo),
@@ -2572,7 +2576,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     if (p && !isLinked() && document.activeElement !== $('pTel') && !$('pTel').value) $('pTel').value = p.telefono || '';
     if (isLinked()) { $('pNombre').value = p.nombre || ''; $('perfilIntro').textContent = 'Tu perfil lo administra el administrador del equipo.'; }
     const pl = planOf(meId());
-    if (state.espect) return $('pPlan').replaceChildren(el('span', { class: 'pill', text: 'Espectador · puedes ver, pero no cambiar nada' }));
+    if (state.espect) return $('pPlan').replaceChildren(el('span', { class: 'pill', text: `${miraDe(profileById(meId()))} · puedes ver, pero no cambiar nada` }));
     $('pPlan').replaceChildren(pl
       ? el('span', { class: 'pill', text: AUX[pl] ? `${AUX[pl]} · ganas ${esBdc(meId()) ? 'un monto fijo' : 'el monto que se ponga'} en cada venta` : `${PLANES[pl]} · ganas ${money(state.tarifas[pl])} por venta` })
       : el('span', { class: 'pill warn', text: p ? 'Pendiente: el administrador debe activar tu perfil' : 'Se asigna después de crear tu perfil' }));
@@ -2587,6 +2591,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   const TABS = ['resumen', 'ventas', 'cheques', 'pagos', 'equipo', 'perfil'];
   function setTab(tab) {
     if (tab === 'equipo' && !edita()) tab = 'resumen';
+    if (tab === 'resumen' && soyMgr()) tab = 'ventas';
     state.tab = tab; syncToolbar();
     document.querySelectorAll('nav.tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
     document.querySelectorAll('section[data-view]').forEach(s => s.hidden = s.dataset.view !== tab);
@@ -2810,13 +2815,13 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     if (!nombre) return formMsg('aMsg', 'Escribe el nombre del vendedor.', true);
     if (!okCorreo(correo)) return formMsg('aMsg', 'Escribe el correo con el que va a entrar.', true);
     if (state.profiles.some(p => p.manual && !p.baja && normCorreo(p.correo) === correo)) return formMsg('aMsg', 'Ya hay un usuario con ese correo.', true);
-    const rol = state.nube ? $('aRol').value : 'vendedor', admin = rol === 'admin', aux = AUX[rol], esp = rol === 'espectador';
+    const rol = state.nube ? $('aRol').value : 'vendedor', admin = rol === 'admin', aux = AUX[rol], esp = !!MIRA[rol];
     if (!admin && !aux && !esp && !PLANES[plan]) return formMsg('aMsg', 'Elige su plan.', true);
     $('aSubmit').disabled = true;
     try {
       const ref = await db.collection('vendedores').add({ nombre, correo, telefono, manual: true, creado: Date.now(), ...(state.nube ? { rol } : {}) });
       if (!admin && !esp) await db.doc('planes/' + ref.id).set({ plan: aux ? rol : plan, actualizado: Date.now() });
-      formMsg('aMsg', `${admin ? 'Administrador' : aux ? aux : esp ? 'Espectador' : 'Usuario'} creado: ${nombre}. Compártele la página a ${correo} para que pueda entrar.`);
+      formMsg('aMsg', `${admin ? 'Administrador' : aux ? aux : esp ? MIRA[rol] : 'Usuario'} creado: ${nombre}. Compártele la página a ${correo} para que pueda entrar.`);
       if (state.nube) { $('aRol').value = 'vendedor'; renderEquipo(); }
       $('aNombre').value = ''; $('aTel').value = ''; $('aCorreo').value = ''; $('aNombre').focus();
     } catch (err) { formMsg('aMsg', 'No se pudo guardar: ' + (err && err.message || 'error'), true); }
@@ -2857,7 +2862,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       blocked: state.loginBlock,
       loading: state.slow ? 'Los datos tardan en cargar. Revisa tu conexión; esta pantalla se actualiza sola.' : 'Cargando…',
       admin: 'Elige cómo quieres entrar.',
-      espect: `Hola, ${p && p.nombre || ''}. Entras como espectador: puedes ver, pero no cambiar nada.`,
+      espect: `Hola, ${p && p.nombre || ''}. Entras como ${miraDe(p)}: puedes ver, pero no cambiar nada.`,
       linked: `Hola, ${p && p.nombre || 'vendedor'}. Entra a tu perfil de vendedor.`,
       direct: `Hola, ${p && p.nombre || 'vendedor'}. Entra a tu perfil de vendedor.`,
       pending: `Tu solicitud está enviada${p && p.correo ? ' con ' + p.correo : ''}. Falta que el administrador confirme tu cuenta; esta pantalla se abre sola cuando lo haga.`,
@@ -2874,7 +2879,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     $('lComoWrap').hidden = c !== 'admin';
     if (c === 'admin') {
       const sel = $('lComo'), opts = [...activeSellers(), ...sortedProfiles().filter(v => esEspect(v) && !v.baja)];
-      if ([...sel.options].map(o => o.value).join() !== opts.map(v => v.id).join()) { const cur = sel.value; sel.replaceChildren(...opts.map(v => el('option', { value: v.id, text: (v.nombre || 'Sin nombre') + (esEspect(v) ? ' · Espectador' : '') }))); if (opts.some(v => v.id === cur)) sel.value = cur; }
+      if ([...sel.options].map(o => o.value).join() !== opts.map(v => v.id).join()) { const cur = sel.value; sel.replaceChildren(...opts.map(v => el('option', { value: v.id, text: (v.nombre || 'Sin nombre') + (esEspect(v) ? ' · ' + miraDe(v) : '') }))); if (opts.some(v => v.id === cur)) sel.value = cur; }
     }
     const inp = $('lCorreo');
     if (pideCorreo && !inp.dataset.init) { inp.dataset.init = '1'; if (!inp.value) inp.value = pref('caja.correo') || (c === 'pending' && p && p.correo) || ''; }
@@ -3036,7 +3041,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       return 'espera';
     }
     salir.hidden = false;
-    return { db: nubeDb(), user: { id: async () => u.uid, canEdit: async () => u.isAdmin, mira: !!u.espectador, me: async () => ({ name: u.name || u.email, avatarUrl: u.picture }) } };
+    return { db: nubeDb(), user: { id: async () => u.uid, canEdit: async () => u.isAdmin, mira: !!u.espectador, mgr: !!u.manager, me: async () => ({ name: u.name || u.email, avatarUrl: u.picture }) } };
   }
 
   // ---------- arranque ----------
@@ -3101,7 +3106,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       if (me) {
         const w = $('who'); w.replaceChildren();
         if (me.avatarUrl) w.append(el('img', { src: me.avatarUrl, alt: '' }));
-        w.append(el('span', { text: (me.name || 'Tú') + (state.realAdmin ? ' · Administrador' : state.realEspect ? ' · Espectador' : '') }));
+        w.append(el('span', { text: (me.name || 'Tú') + (state.realAdmin ? ' · Administrador' : state.realEspect ? ' · ' + (user.mgr ? MIRA.manager : MIRA.espectador) : '') }));
         if (me.name && !$('pNombre').value) $('pNombre').value = me.name;
         state.meName = me.name || ''; renderLogin();
       }
