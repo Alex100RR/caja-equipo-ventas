@@ -653,7 +653,7 @@ body:has(#tabEquipo:not([hidden])) .fig.hl .v.neg { color: var(--bad); }
 .chart text.monto { fill: var(--ink); font-weight: 700; }
 @media (min-width: 1000px) { body:has(#tabEquipo[hidden]) #figDisp .v.larga, body:has(#tabEquipo:not([hidden])) .fig.hl .v.larga { font-size: clamp(2.6rem, 4.4vw, 3.5rem); } }
 body.soy-bdc #aReportar, body.soy-bdc .cols:has(> .panel > #rankCarros), body.soy-bdc #figPrest, body.soy-bdc #prestPanel, body.soy-bdc .panel:has(> #saleForm) { display: none; }
-body.manager nav.tabs [data-tab="resumen"], body.espectador #tabEquipo, body.espectador #aReportar, body.espectador .panel:has(> #saleForm) { display: none; }
+body.manager nav.tabs [data-tab="resumen"], body.espectador #tabEquipo, body.espectador:not(.manager) #aReportar, body.espectador:not(.manager) .panel:has(> #saleForm) { display: none; }
 body.soy-bdc .figures > #figPend { grid-column: 1 / -1; }
 @media (min-width: 821px) { body.soy-bdc .figures > #figPend { grid-column: prest-start / pend-end; } }
 #figRent.aldia .k, #figRent.aldia #sRent { display: none; } #figRent.aldia .v { font-size: 1.55rem; line-height: 1.2; white-space: normal; text-wrap: balance; }
@@ -1080,12 +1080,14 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
 
   // un BDC o un asistente solo ve su propio monto: el servidor ya no le manda lo demás, y esto hace igual la vista del administrador cuando entra como él
   // Espectador: ve la app como el administrador, con todo el equipo, pero no cambia nada y no ve la publicidad (el servidor tampoco se la manda).
-  const edita = () => state.isAdmin && !state.espect;
+  // edita: quien trabaja las ventas, los cheques y los pagos (el administrador y el Manager Assistant). admina: solo el administrador (Equipo, tarifas, publicidad).
+  const admina = () => state.isAdmin && !state.espect;
+  const edita = () => admina() || soyMgr();
   // Manager Assistant: un espectador que además no tiene la pestaña Resumen; solo Ventas, Cheques y Pagos.
   const MIRA = { espectador: 'Espectador', manager: 'Manager Assistant' };
   const esEspect = (v) => !!v && !!MIRA[v.rol], miraDe = (v) => MIRA[(v || {}).rol] || 'Espectador';
-  // El Manager Assistant además declara cheques (con su número, fecha y monto), marca préstamos internos pagados y registra pagos; el servidor le deja solo eso.
-  const gestiona = () => edita() || soyMgr();
+  // En Ventas, Cheques y Pagos el Manager Assistant hace lo mismo que el administrador; el servidor no le deja tocar usuarios, planes ni tarifas.
+  const gestiona = () => edita();
   const soyMgr = () => state.espect && (profileById(meId()) || {}).rol === 'manager';
   // de un vendedor que paga su publicidad no se le enseña lo disponible: comparándolo con sus ventas se sabría cuánto se gasta
   const ocultaDisp = (vid) => state.espect && planOf(vid) === 'con_publicidad';
@@ -1307,8 +1309,8 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     if (foco) $('fbPer').querySelector(`[data-fp="${foco.dataset.fp}"]`).focus({ preventScroll: true });
   }
   function renderFb(range, pw) {
-    $('fbPanel').hidden = !edita();
-    if (!edita()) return;
+    $('fbPanel').hidden = !admina();
+    if (!admina()) return;
     $('fbLbl').textContent = pw;
     const all = fbRows(), conectado = fbOn();
     renderFbPer(all);
@@ -2399,7 +2401,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
 
   const correoDraft = {};
   function renderEquipo() {
-    if (!edita()) return;
+    if (!admina()) return;
     if (document.activeElement !== $('tCon')) $('tCon').value = state.tarifas.con_publicidad;
     if (document.activeElement !== $('tSin')) $('tSin').value = state.tarifas.sin_publicidad;
     const ap = $('aPlan');
@@ -2412,8 +2414,8 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     const sinPlan = vs.filter(v => !planOf(v.id) && !esAdmin(v) && !esEspect(v)).length;
     $('aPlanWrap').hidden = state.nube && $('aRol').value !== 'vendedor';
     if (state.nube) {
-      $('usuariosLbl').textContent = 'Cada persona entra con su cuenta de Google, usando el correo que aparece aquí. Un administrador ve y cambia todo; un espectador mira sin cambiar nada y sin ver la publicidad; un Manager Assistant ve solo ventas, cheques y pagos, y puede declarar cheques y registrar pagos; un vendedor, un asistente o un BDC solo ve lo suyo.';
-      $('aRolNota').textContent = $('aRol').value === 'admin' ? 'Un administrador puede ver y cambiar todo: ventas, pagos, tarifas y usuarios.' : $('aRol').value === 'bdc' ? 'Un BDC cobra el monto fijo que se escriba en cada venta. No tiene plan, no reporta ventas y no entra en los rankings.' : $('aRol').value === 'asistente' ? 'Un asistente es un vendedor auxiliar: cobra el monto que se escriba en cada venta y, si el Broker Fee baja, baja en la misma proporción que el del vendedor. No tiene plan, no reporta ventas y no entra en los rankings.' : $('aRol').value === 'espectador' ? 'Un espectador ve las ventas, los cheques, los pagos y lo que gana la compañía, pero no puede cambiar nada. No ve el gasto de publicidad ni la pestaña Equipo.' : $('aRol').value === 'manager' ? 'Un Manager Assistant solo ve las pestañas Ventas, Cheques y Pagos, de todo el equipo. Puede declarar cheques, marcar préstamos internos pagados y registrar pagos; no puede reportar, aprobar, editar ni borrar ventas. No ve el Resumen, el gasto de publicidad ni la pestaña Equipo.' : '';
+      $('usuariosLbl').textContent = 'Cada persona entra con su cuenta de Google, usando el correo que aparece aquí. Un administrador ve y cambia todo; un espectador mira sin cambiar nada y sin ver la publicidad; un Manager Assistant trabaja las ventas, los cheques y los pagos como el administrador, sin ver lo demás; un vendedor, un asistente o un BDC solo ve lo suyo.';
+      $('aRolNota').textContent = $('aRol').value === 'admin' ? 'Un administrador puede ver y cambiar todo: ventas, pagos, tarifas y usuarios.' : $('aRol').value === 'bdc' ? 'Un BDC cobra el monto fijo que se escriba en cada venta. No tiene plan, no reporta ventas y no entra en los rankings.' : $('aRol').value === 'asistente' ? 'Un asistente es un vendedor auxiliar: cobra el monto que se escriba en cada venta y, si el Broker Fee baja, baja en la misma proporción que el del vendedor. No tiene plan, no reporta ventas y no entra en los rankings.' : $('aRol').value === 'espectador' ? 'Un espectador ve las ventas, los cheques, los pagos y lo que gana la compañía, pero no puede cambiar nada. No ve el gasto de publicidad ni la pestaña Equipo.' : $('aRol').value === 'manager' ? 'Un Manager Assistant solo ve las pestañas Ventas, Cheques y Pagos, de todo el equipo. En ellas hace lo mismo que el administrador: reportar, aprobar, editar y borrar ventas, declarar cheques y registrar pagos. No ve el Resumen, el gasto de publicidad ni la pestaña Equipo.' : '';
     }
     $('eqBadge').hidden = !sinPlan; $('eqBadge').textContent = sinPlan;
     const fail = (e) => showStatus('No se pudo guardar: ' + (e && e.message || 'error'));
@@ -2578,7 +2580,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     if (p && !isLinked() && document.activeElement !== $('pTel') && !$('pTel').value) $('pTel').value = p.telefono || '';
     if (isLinked()) { $('pNombre').value = p.nombre || ''; $('perfilIntro').textContent = 'Tu perfil lo administra el administrador del equipo.'; }
     const pl = planOf(meId());
-    if (state.espect) return $('pPlan').replaceChildren(el('span', { class: 'pill', text: soyMgr() ? 'Manager Assistant · ves ventas, cheques y pagos; declaras cheques y registras pagos' : 'Espectador · puedes ver, pero no cambiar nada' }));
+    if (state.espect) return $('pPlan').replaceChildren(el('span', { class: 'pill', text: soyMgr() ? 'Manager Assistant · trabajas las ventas, los cheques y los pagos de todo el equipo' : 'Espectador · puedes ver, pero no cambiar nada' }));
     $('pPlan').replaceChildren(pl
       ? el('span', { class: 'pill', text: AUX[pl] ? `${AUX[pl]} · ganas ${esBdc(meId()) ? 'un monto fijo' : 'el monto que se ponga'} en cada venta` : `${PLANES[pl]} · ganas ${money(state.tarifas[pl])} por venta` })
       : el('span', { class: 'pill warn', text: p ? 'Pendiente: el administrador debe activar tu perfil' : 'Se asigna después de crear tu perfil' }));
@@ -2592,7 +2594,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   // ---------- pestañas y filtros ----------
   const TABS = ['resumen', 'ventas', 'cheques', 'pagos', 'equipo', 'perfil'];
   function setTab(tab) {
-    if (tab === 'equipo' && !edita()) tab = 'resumen';
+    if (tab === 'equipo' && !admina()) tab = 'resumen';
     if (tab === 'resumen' && soyMgr()) tab = 'ventas';
     state.tab = tab; syncToolbar();
     document.querySelectorAll('nav.tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
@@ -2703,7 +2705,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   $('saleForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!db || !state.uid) return formMsg('sMsg', 'Entra con tu cuenta de claude.ai para reportar ventas.', true);
-    if (state.espect) return formMsg('sMsg', 'Un espectador solo puede mirar.', true);
+    if (state.espect && !soyMgr()) return formMsg('sMsg', 'Un espectador solo puede mirar.', true);
     if (!state.isAdmin && !myProfile()) return formMsg('sMsg', 'Primero crea tu perfil en la pestaña Mi perfil.', true);
     if (!state.isAdmin && !planOf(meId())) return formMsg('sMsg', 'Tu perfil aún no está activo. Pide al administrador que lo active.', true);
     // todos los datos de la venta son obligatorios (menos la nota): se marcan en rojo todos los que falten
