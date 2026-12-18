@@ -149,6 +149,15 @@ export function visible(user, ctx, path, data) {
 export async function puedeEscribir(user, ctx, op, path, data) {
   if (user.isAdmin) return '';
   if (!ctx.member) return 'tu cuenta no está en el equipo';
+  if (ctx.manager) {
+    // el Manager Assistant declara cheques y registra pagos. Declarar un cheque guarda en la venta su número, fecha y monto, y el monto puede corregir el Broker Fee y el reparto.
+    const s = path.split('/'), solo = (l) => Object.keys(data || {}).length > 0 && Object.keys(data).every(k => l.includes(k));
+    if (s[0] === 'cheques' && s.length === 2 && (op === 'set' || op === 'delete')) return '';
+    if (s[0] === 'pagos' && s.length === 2 && (op === 'add' || op === 'delete')) return '';
+    if (s[0] === 'vendedores' && s[2] === 'ventas' && s.length === 4 && op === 'update' && data.chequeNum !== null && solo(['chequeNum', 'chequeRecibido', 'chequeMonto', 'gananciaBruta', 'reparto', 'monto', 'antesCheque'])) return '';
+    if (s[0] === 'aprobaciones' && s.length === 2 && op === 'update' && solo(['reparto'])) return '';
+    return 'tu tipo de usuario solo puede declarar cheques y registrar pagos';
+  }
   if (ctx.espectador) return 'un espectador solo puede mirar';
   const seg = path.split('/');
   if (seg[0] === 'vendedores' && seg.length === 2 && seg[1] === user.uid && (op === 'set' || op === 'update')) {

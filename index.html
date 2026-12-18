@@ -1084,6 +1084,8 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   // Manager Assistant: un espectador que además no tiene la pestaña Resumen; solo Ventas, Cheques y Pagos.
   const MIRA = { espectador: 'Espectador', manager: 'Manager Assistant' };
   const esEspect = (v) => !!v && !!MIRA[v.rol], miraDe = (v) => MIRA[(v || {}).rol] || 'Espectador';
+  // El Manager Assistant además declara cheques (con su número, fecha y monto), marca préstamos internos pagados y registra pagos; el servidor le deja solo eso.
+  const gestiona = () => edita() || soyMgr();
   const soyMgr = () => state.espect && (profileById(meId()) || {}).rol === 'manager';
   // de un vendedor que paga su publicidad no se le enseña lo disponible: comparándolo con sus ventas se sabría cuánto se gasta
   const ocultaDisp = (vid) => state.espect && planOf(vid) === 'con_publicidad';
@@ -1904,7 +1906,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
         el('td', {}, s.reparto.map(r => el('span', { style: 'display:block;white-space:nowrap', text: `${nombreParte(r)}${r.vendedorId === meId() ? ' (tú)' : ''}${r.oculto ? '' : ' · ' + money(shareOf(s, r.vendedorId))}` }))),
         el('td', { class: 'r' }, s.prestamoInterno > 0 || s.prestamoDealer > 0 ? [
           s.prestamoInterno > 0 ? el('div', {}, [s.oculta ? null : money(s.prestamoInterno), el('span', { class: 'sub', text: 'Interno' + ((state.chq[s.id] || {}).prestamoSaldado ? ' · pagado' : ' · por pagar') }),
-            edita() ? el('button', { class: 'btn ' + ((state.chq[s.id] || {}).prestamoSaldado ? 'ghost ' : '') + 'small', type: 'button', style: 'margin-top:4px', text: (state.chq[s.id] || {}).prestamoSaldado ? 'Deshacer pago' : 'Préstamo pagado', onclick: () => setSaldo(s, !(state.chq[s.id] || {}).prestamoSaldado) }) : null]) : null,
+            gestiona() ? el('button', { class: 'btn ' + ((state.chq[s.id] || {}).prestamoSaldado ? 'ghost ' : '') + 'small', type: 'button', style: 'margin-top:4px', text: (state.chq[s.id] || {}).prestamoSaldado ? 'Deshacer pago' : 'Préstamo pagado', onclick: () => setSaldo(s, !(state.chq[s.id] || {}).prestamoSaldado) }) : null]) : null,
           s.prestamoDealer > 0 ? el('div', {}, [money(s.prestamoDealer), el('span', { class: 'sub', text: 'Del dealer' })]) : null
         ] : '—'),
         el('td', { class: 'r' }, s.gananciaBruta ? [money(s.gananciaBruta), state.isAdmin && (okSale(s) || waiting(s)) ? el('span', { class: 'sub', text: 'Compañía ' + money(brutaCia(s)) }) : null] : '—'),
@@ -2365,7 +2367,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       const f = chqDate(s), d = diffDays(t, f);
       const row = el('tr', abreFicha(s), chqCells(s));
       row.children[3].append(el('span', { class: 'sub', text: d === 0 ? 'desde hoy' : `hace ${d} ${d === 1 ? 'día' : 'días'}` }));
-      row.append(el('td', { class: 'acts' }, edita() ? chqOpen === s.id ? cajaNumero(s) : el('div', { class: 'row-actions' }, [
+      row.append(el('td', { class: 'acts' }, gestiona() ? chqOpen === s.id ? cajaNumero(s) : el('div', { class: 'row-actions' }, [
         el('button', { class: 'btn small', type: 'button', text: 'Disponible para cobrar', onclick: () => { if (!chqBusy) abrirNumero(s); } }),
         armedDelete('Cancelado', () => setChq(s, 'rebotado'))
       ]) : el('span', { class: 'pill warn', text: okSale(s) ? 'Cheque en espera' : 'Por aprobar' })));
@@ -2387,7 +2389,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       const debe = chqEst(s) === 'cobrado' && debePrestamo(s), saldo = chqEst(s) === 'cobrado' && Number(s.prestamoInterno) > 0 && !debe;
       row.append(el('td', {}, [el('span', { class: 'pill ' + (chqEst(s) === 'rebotado' ? 'bad' : debe ? 'warn' : ''), text: chqEst(s) === 'rebotado' ? 'Cancelado' : debe ? 'Préstamo interno por pagar' : 'Disponible para cobrar' }),
         debe || saldo ? el('span', { class: 'sub', text: `Préstamo interno${prestTxt(s)}${saldo ? ' · pagado' : ''}` }) : null]));
-      row.append(el('td', { class: 'acts' }, edita() ? el('div', { class: 'row-actions' }, [
+      row.append(el('td', { class: 'acts' }, gestiona() ? el('div', { class: 'row-actions' }, [
         debe ? el('button', { class: 'btn small', type: 'button', text: 'Préstamo pagado', onclick: () => setSaldo(s, true) }) : null,
         saldo ? el('button', { class: 'btn ghost small', type: 'button', text: 'Préstamo no pagado', onclick: () => setSaldo(s, false) }) : null,
         el('button', { class: 'btn ghost small', type: 'button', text: 'Deshacer', onclick: () => deshacerChq(s) })]) : null));
@@ -2410,8 +2412,8 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     const sinPlan = vs.filter(v => !planOf(v.id) && !esAdmin(v) && !esEspect(v)).length;
     $('aPlanWrap').hidden = state.nube && $('aRol').value !== 'vendedor';
     if (state.nube) {
-      $('usuariosLbl').textContent = 'Cada persona entra con su cuenta de Google, usando el correo que aparece aquí. Un administrador ve y cambia todo; un espectador mira sin cambiar nada y sin ver la publicidad; un Manager Assistant mira solo ventas, cheques y pagos; un vendedor, un asistente o un BDC solo ve lo suyo.';
-      $('aRolNota').textContent = $('aRol').value === 'admin' ? 'Un administrador puede ver y cambiar todo: ventas, pagos, tarifas y usuarios.' : $('aRol').value === 'bdc' ? 'Un BDC cobra el monto fijo que se escriba en cada venta. No tiene plan, no reporta ventas y no entra en los rankings.' : $('aRol').value === 'asistente' ? 'Un asistente es un vendedor auxiliar: cobra el monto que se escriba en cada venta y, si el Broker Fee baja, baja en la misma proporción que el del vendedor. No tiene plan, no reporta ventas y no entra en los rankings.' : $('aRol').value === 'espectador' ? 'Un espectador ve las ventas, los cheques, los pagos y lo que gana la compañía, pero no puede cambiar nada. No ve el gasto de publicidad ni la pestaña Equipo.' : $('aRol').value === 'manager' ? 'Un Manager Assistant solo ve las pestañas Ventas, Cheques y Pagos, de todo el equipo, y no puede cambiar nada. No ve el Resumen, el gasto de publicidad ni la pestaña Equipo.' : '';
+      $('usuariosLbl').textContent = 'Cada persona entra con su cuenta de Google, usando el correo que aparece aquí. Un administrador ve y cambia todo; un espectador mira sin cambiar nada y sin ver la publicidad; un Manager Assistant ve solo ventas, cheques y pagos, y puede declarar cheques y registrar pagos; un vendedor, un asistente o un BDC solo ve lo suyo.';
+      $('aRolNota').textContent = $('aRol').value === 'admin' ? 'Un administrador puede ver y cambiar todo: ventas, pagos, tarifas y usuarios.' : $('aRol').value === 'bdc' ? 'Un BDC cobra el monto fijo que se escriba en cada venta. No tiene plan, no reporta ventas y no entra en los rankings.' : $('aRol').value === 'asistente' ? 'Un asistente es un vendedor auxiliar: cobra el monto que se escriba en cada venta y, si el Broker Fee baja, baja en la misma proporción que el del vendedor. No tiene plan, no reporta ventas y no entra en los rankings.' : $('aRol').value === 'espectador' ? 'Un espectador ve las ventas, los cheques, los pagos y lo que gana la compañía, pero no puede cambiar nada. No ve el gasto de publicidad ni la pestaña Equipo.' : $('aRol').value === 'manager' ? 'Un Manager Assistant solo ve las pestañas Ventas, Cheques y Pagos, de todo el equipo. Puede declarar cheques, marcar préstamos internos pagados y registrar pagos; no puede reportar, aprobar, editar ni borrar ventas. No ve el Resumen, el gasto de publicidad ni la pestaña Equipo.' : '';
     }
     $('eqBadge').hidden = !sinPlan; $('eqBadge').textContent = sinPlan;
     const fail = (e) => showStatus('No se pudo guardar: ' + (e && e.message || 'error'));
@@ -2509,7 +2511,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
 
   let payOpen = null, payVal = '', payErr = '';
   function renderPagos() {
-    $('payPanel').hidden = !edita();
+    $('payPanel').hidden = !gestiona();
     // un miembro anterior solo sigue en la lista de saldos si tiene ventas o pagos
     const vs = sortedProfiles().filter(v => !state.isAdmin ? v.id === meId() : (v.baja ? false : planOf(v.id)) || partsOf(v.id).length || pagadoA(v.id));
     if (state.isAdmin) {
@@ -2521,7 +2523,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     // pago rápido desde la fila del vendedor: solo se escribe el monto, la fecha es la de hoy
     const pagoCell = (v) => {
       const kids = [money(pagadoA(v.id))];
-      if (!edita()) return kids;
+      if (!gestiona()) return kids;
       if (payOpen !== v.id) {
         kids.push(el('div', { class: 'row-actions', style: 'margin-top:6px' }, el('button', { class: 'btn ghost small', type: 'button', text: 'Añadir pago', onclick: () => { payOpen = v.id; payVal = ''; payErr = ''; renderPagos(); const i = $('pay-' + v.id); if (i) i.focus(); } })));
         return kids;
@@ -2560,8 +2562,8 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       el('td', { text: vendName(g.vendedorId) }),
       el('td', { text: g.nota || '—' }),
       el('td', { class: 'r', text: money(g.monto) }),
-      el('td', { class: 'acts' }, edita() ? el('div', { class: 'row-actions' }, armedDelete('Borrar', () => db.doc('pagos/' + g.id).delete())) : null)
-    ])) : [state.periodL !== 'todo' ? emptyRow(5, 'No hay pagos en estas fechas', 'Elige otro periodo arriba, o «Todo» para verlos todos.') : emptyRow(5, 'Aún no hay pagos registrados', edita() ? 'Registra arriba cada pago que le hagas a un vendedor.' : 'Aquí verás cada pago que te haga el administrador.')]));
+      el('td', { class: 'acts' }, gestiona() ? el('div', { class: 'row-actions' }, armedDelete('Borrar', () => db.doc('pagos/' + g.id).delete())) : null)
+    ])) : [state.periodL !== 'todo' ? emptyRow(5, 'No hay pagos en estas fechas', 'Elige otro periodo arriba, o «Todo» para verlos todos.') : emptyRow(5, 'Aún no hay pagos registrados', gestiona() ? 'Registra arriba cada pago que le hagas a un vendedor.' : 'Aquí verás cada pago que te haga el administrador.')]));
     labelTables();   // esta lista también se redibuja sola (al añadir un pago): sin esto las tarjetas del celular pierden sus etiquetas
   }
 
@@ -2576,7 +2578,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     if (p && !isLinked() && document.activeElement !== $('pTel') && !$('pTel').value) $('pTel').value = p.telefono || '';
     if (isLinked()) { $('pNombre').value = p.nombre || ''; $('perfilIntro').textContent = 'Tu perfil lo administra el administrador del equipo.'; }
     const pl = planOf(meId());
-    if (state.espect) return $('pPlan').replaceChildren(el('span', { class: 'pill', text: `${miraDe(profileById(meId()))} · puedes ver, pero no cambiar nada` }));
+    if (state.espect) return $('pPlan').replaceChildren(el('span', { class: 'pill', text: soyMgr() ? 'Manager Assistant · ves ventas, cheques y pagos; declaras cheques y registras pagos' : 'Espectador · puedes ver, pero no cambiar nada' }));
     $('pPlan').replaceChildren(pl
       ? el('span', { class: 'pill', text: AUX[pl] ? `${AUX[pl]} · ganas ${esBdc(meId()) ? 'un monto fijo' : 'el monto que se ponga'} en cada venta` : `${PLANES[pl]} · ganas ${money(state.tarifas[pl])} por venta` })
       : el('span', { class: 'pill warn', text: p ? 'Pendiente: el administrador debe activar tu perfil' : 'Se asigna después de crear tu perfil' }));
@@ -2862,7 +2864,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       blocked: state.loginBlock,
       loading: state.slow ? 'Los datos tardan en cargar. Revisa tu conexión; esta pantalla se actualiza sola.' : 'Cargando…',
       admin: 'Elige cómo quieres entrar.',
-      espect: `Hola, ${p && p.nombre || ''}. Entras como ${miraDe(p)}: puedes ver, pero no cambiar nada.`,
+      espect: `Hola, ${p && p.nombre || ''}. Entras como ${miraDe(p)}${esEspect(p) && p.rol === 'manager' ? '.' : ': puedes ver, pero no cambiar nada.'}`,
       linked: `Hola, ${p && p.nombre || 'vendedor'}. Entra a tu perfil de vendedor.`,
       direct: `Hola, ${p && p.nombre || 'vendedor'}. Entra a tu perfil de vendedor.`,
       pending: `Tu solicitud está enviada${p && p.correo ? ' con ' + p.correo : ''}. Falta que el administrador confirme tu cuenta; esta pantalla se abre sola cuando lo haga.`,
