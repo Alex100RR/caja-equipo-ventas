@@ -1321,8 +1321,11 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   }
   const daysIn = (a, b) => diffDays(b, a) + 1;
   // gasto de una fila dentro de un rango: si la fila cubre varios días se reparte parejo por día
-  const PUB_DESDE = '2026-12-01';   // la publicidad cuenta desde aquí, igual que en el servidor (DESDE en api/_ventas.js): lo anterior no se resta de nada
-  const fbIn = (r, [a, b]) => { const d = a > PUB_DESDE ? a : PUB_DESDE, x = r.i > d ? r.i : d, y = r.f < b ? r.f : b; return x > y ? 0 : r.g * daysIn(x, y) / daysIn(r.i, r.f); };
+  // fbIn: lo gastado en esas fechas, para mostrarlo. fbCuenta: lo que se resta de las ganancias, que cuenta desde PUB_DESDE
+  // (igual que en el servidor, DESDE en api/_ventas.js): lo anterior se ve, pero no se resta de nada.
+  const PUB_DESDE = '2026-12-01';
+  const fbCuenta = (r, [a, b]) => fbIn(r, [a > PUB_DESDE ? a : PUB_DESDE, b]);
+  const fbIn = (r, [a, b]) => { const x = r.i > a ? r.i : a, y = r.f < b ? r.f : b; return x > y ? 0 : r.g * daysIn(x, y) / daysIn(r.i, r.f); };
   let fbDraft = null, fbBusy = false, fbNote = null;
   // los mismos periodos de la app: tocar uno aquí es lo mismo que tocarlo arriba
   const FB_PER = [['hoy', 'Hoy'], ['semana', 'Esta semana'], ['mes', 'Este mes'], ['anio', 'Este año'], ['rango', 'Personalizado']];
@@ -1354,10 +1357,12 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     $('fbMini').hidden = !all.length;
     $('fbGasto').textContent = money(tot);
     $('fbGastoS').textContent = list.length ? `${list.length} ${list.length === 1 ? 'campaña' : 'campañas'} con gasto` : 'Sin gasto en estas fechas';
-    $('fbCpv').textContent = okP.length && tot ? money(tot / okP.length) : '—';
+    const cta = sum(all, r => fbCuenta(r, range)), antes = Math.round((tot - cta) * 100) / 100;   // lo que cuenta para las ganancias
+    $('fbCpv').textContent = okP.length && cta ? money(cta / okP.length) : '—';
     $('fbCpvS').textContent = `${okP.length} ${okP.length === 1 ? 'venta aprobada' : 'ventas aprobadas'} de todo el equipo`;
-    $('fbNeta').textContent = money(mia - tot); $('fbNeta').className = 'v' + (mia - tot < 0 ? ' neg' : '');
-    $('fbNetaS').textContent = `Ganancia de la compañía sin préstamos internos ${money(mia)} − anuncios ${money(tot)}`;
+    $('fbNeta').textContent = money(mia - cta); $('fbNeta').className = 'v' + (mia - cta < 0 ? ' neg' : '');
+    $('fbNetaS').textContent = `Ganancia de la compañía sin préstamos internos ${money(mia)} − anuncios ${money(cta)}` + (antes > 0 ? ` · no se restan ${money(antes)} gastados antes del ${fmtDate(PUB_DESDE)}` : '');
+    if (antes > 0) $('fbCpvS').textContent += ` · con el gasto desde el ${fmtDate(PUB_DESDE)}`;
     // barra: vista previa del archivo, aviso, o de qué fechas hay datos
     const acts = $('fbActs');
     if (conectado || fbConf) {
@@ -1366,7 +1371,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       acts.replaceChildren();
       if (fbNote) formMsg('fbMsg', fbNote[0], fbNote[1]);
       else if (malas.length) formMsg('fbMsg', `${cuando ? `Último gasto leído: ${cuando}. ` : ''}Revisa la conexión con Facebook: ${malas.join('; ')}.`, true);
-      else if (cuando) formMsg('fbMsg', `Conectado con Facebook. Actualizado: ${cuando}, ${n} ${n === 1 ? 'cuenta publicitaria' : 'cuentas publicitarias'}. Se actualiza solo cada mañana y al abrir la app. El gasto cuenta desde el ${fmtDate(PUB_DESDE)}. Solo tú ves esta sección.`);
+      else if (cuando) formMsg('fbMsg', `Conectado con Facebook. Actualizado: ${cuando}, ${n} ${n === 1 ? 'cuenta publicitaria' : 'cuentas publicitarias'}. Se actualiza solo cada mañana y al abrir la app. Aquí ves todo el gasto; de las ganancias se resta solo desde el ${fmtDate(PUB_DESDE)}. Solo tú ves esta sección.`);
       else formMsg('fbMsg', fbSyncing ? 'Leyendo el gasto de tus cuentas desde enero. Puede tardar un par de minutos…' : 'La clave funciona, pero no tiene ninguna cuenta publicitaria asignada. Asígnalas al usuario del sistema en Meta y toca «Actualizar ahora».');
     } else if (fbDraft) {
       const d = fbDraft;
@@ -1717,7 +1722,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     }
     // la ganancia real del administrador: lo que le quedó a la compañía menos la publicidad gastada en las mismas fechas
     if (state.isAdmin && !scopeVend() && fbRows().length) {
-      const bruta = sum(allSales().filter(s => okSale(s) && inRange(s, range)), brutaCia), pub = Math.round(sum(fbRows(), r => fbIn(r, range)) * 100) / 100, real = Math.round((bruta - pub) * 100) / 100;
+      const bruta = sum(allSales().filter(s => okSale(s) && inRange(s, range)), brutaCia), pub = Math.round(sum(fbRows(), r => fbCuenta(r, range)) * 100) / 100, real = Math.round((bruta - pub) * 100) / 100;
       $('kGan').textContent = state.period === 'hoy' ? 'Ganancia real de la compañía hoy' : `Ganancia real de la compañía ${pw}`;
       $('vGan').textContent = money(real); $('vGan').className = 'v' + (real < 0 ? ' neg' : '') + (money(real).length > 7 ? ' larga' : '');
       $('sGan').replaceChildren(el('strong', { class: 'resta', text: `Ganancia bruta ${money(bruta)} − publicidad ${money(pub)}` }), $('sGan').textContent);
