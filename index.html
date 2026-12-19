@@ -1997,14 +1997,14 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     const pi = (s) => Number(s.prestamoInterno) || 0, pd = (s) => Number(s.prestamoDealer) || 0;
     return [{
       nombre: 'Ventas',
-      cols: [['Fecha de la venta', 17, 'f'], ['Cliente', 26, 't'], ['Teléfono', 16, 't'], ['Número de deal', 16, 't'], ['Número de stock', 16, 't'], ['Broker Fee', 13, 'm'], ['Vendedores', 28, 't'], ['Reparto', 42, 't'], ['Ganancia vendedores', 20, 'm'], ['Ganancia compañía', 19, 'm'], ['Préstamo del dealer', 19, 'm'], ['Préstamo interno', 17, 'm'], ['Préstamo interno pagado', 24, 't'], ['Estado de la venta', 18, 't'], ['Cheque', 14, 't'], ['Número de cheque', 18, 't'], ['Cheque recibido o declarado', 27, 'f'], ['Monto del cheque', 17, 'm'], ['Broker Fee antes del cheque', 27, 'm'], ['PDF', 28, 't'], ['Nota', 36, 't'], ['Registrada el', 14, 'f'], ['Registrada por', 20, 't']],
-      filas: lista.map(s => [s.fecha, s.cliente, s.telefono, s.deal, s.stock, s.gananciaBruta || '', s.reparto.map(nombreParte).join(', '), cuenta(s) ? s.reparto.map(r => `${nombreParte(r)}: ${money(shareOf(s, r.vendedorId))}`).join('; ') : '',
+      cols: [['Fecha de la venta', 17, 'f'], ['Cliente', 26, 't'], ['Teléfono', 16, 't'], ['Número de deal', 16, 't'], ['Número de stock', 16, 't'], ['Carro en camino', 16, 't'], ['Llegada del carro', 17, 'f'], ['Broker Fee', 13, 'm'], ['Vendedores', 28, 't'], ['Reparto', 42, 't'], ['Ganancia vendedores', 20, 'm'], ['Ganancia compañía', 19, 'm'], ['Préstamo del dealer', 19, 'm'], ['Préstamo interno', 17, 'm'], ['Préstamo interno pagado', 24, 't'], ['Estado de la venta', 18, 't'], ['Cheque', 14, 't'], ['Número de cheque', 18, 't'], ['Cheque recibido o declarado', 27, 'f'], ['Monto del cheque', 17, 'm'], ['Broker Fee antes del cheque', 27, 'm'], ['PDF', 28, 't'], ['Nota', 36, 't'], ['Registrada el', 14, 'f'], ['Registrada por', 20, 't']],
+      filas: lista.map(s => [s.fecha, s.cliente, s.telefono, s.deal, s.stock, s.carroLlega ? 'Sí' : 'No', s.carroLlega || '', s.gananciaBruta || '', s.reparto.map(nombreParte).join(', '), cuenta(s) ? s.reparto.map(r => `${nombreParte(r)}: ${money(shareOf(s, r.vendedorId))}`).join('; ') : '',
         cuenta(s) ? sum(s.reparto, r => shareOf(s, r.vendedorId)) : '', cuenta(s) && s.gananciaBruta ? brutaCia(s) : '', pd(s) || '', pi(s) || '', pi(s) ? ((state.chq[s.id] || {}).prestamoSaldado ? 'Sí' : 'No') : '',
         estado(s), cheque(s), numCheque(s), chqEst(s) === 'pendiente' ? '' : chqCuando(s), numCheque(s) ? s.chequeMonto || '' : '', s.antesCheque ? s.antesCheque.bruta : '', s.pdf ? s.pdf.n || 'Sí' : '', s.nota, regDate(s), quien(s.registradoPor)])
     }, {
       nombre: 'Reparto por vendedor',
-      cols: [['Fecha de la venta', 17, 'f'], ['Vendedor', 24, 't'], ['Ganancia', 13, 'm'], ['Cliente', 26, 't'], ['Número de deal', 16, 't'], ['Número de stock', 16, 't'], ['Broker Fee de la venta', 22, 'm'], ['Estado de la venta', 18, 't'], ['Cheque', 14, 't']],
-      filas: lista.flatMap(s => s.reparto.map(r => [s.fecha, nombreParte(r), cuenta(s) ? shareOf(s, r.vendedorId) : '', s.cliente, s.deal, s.stock, s.gananciaBruta || '', estado(s), cheque(s)]))
+      cols: [['Fecha de la venta', 17, 'f'], ['Vendedor', 24, 't'], ['Ganancia', 13, 'm'], ['Cliente', 26, 't'], ['Número de deal', 16, 't'], ['Número de stock', 16, 't'], ['Carro en camino', 16, 't'], ['Llegada del carro', 17, 'f'], ['Broker Fee de la venta', 22, 'm'], ['Estado de la venta', 18, 't'], ['Cheque', 14, 't']],
+      filas: lista.flatMap(s => s.reparto.map(r => [s.fecha, nombreParte(r), cuenta(s) ? shareOf(s, r.vendedorId) : '', s.cliente, s.deal, s.stock, s.carroLlega ? 'Sí' : 'No', s.carroLlega || '', s.gananciaBruta || '', estado(s), cheque(s)]))
     }];
   }
   // los cheques en espera, del más antiguo al más nuevo; un vendedor solo lleva los de sus ventas
@@ -2013,8 +2013,8 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     const t = today(), lista = allSales().filter(s => isPend(s) && involves(s)).sort((a, b) => a.fecha.localeCompare(b.fecha) || (Number(a.creado) || 0) - (Number(b.creado) || 0));
     const hoja = {
       nombre: 'Cheques pendientes',
-      cols: [['Número de negocio', 19, 't'], ['Fecha de la venta', 17, 'f'], ['Número de stock', 17, 't'], ['Días en espera', 15, 'n'], ['Cliente', 26, 't'], ['Teléfono', 16, 't'], ['Vendedores', 28, 't'], ['Broker Fee', 13, 'm'], ['Monto', 13, 'm'], ['Préstamo interno', 17, 'm'], ['Estado', 16, 't'], ['Nota', 36, 't']],
-      filas: lista.map(s => [s.deal, s.fecha, s.stock, Math.max(0, diffDays(t, s.fecha)), s.cliente, s.telefono, s.reparto.map(r => vendName(r.vendedorId)).join(', '), s.gananciaBruta || '', s.monto, Number(s.prestamoInterno) || '', okSale(s) ? 'Cheque en espera' : 'Por aprobar', s.nota])
+      cols: [['Número de negocio', 19, 't'], ['Fecha de la venta', 17, 'f'], ['Número de stock', 17, 't'], ['Carro en camino', 16, 't'], ['Llegada del carro', 17, 'f'], ['Días en espera', 15, 'n'], ['Cliente', 26, 't'], ['Teléfono', 16, 't'], ['Vendedores', 28, 't'], ['Broker Fee', 13, 'm'], ['Monto', 13, 'm'], ['Préstamo interno', 17, 'm'], ['Estado', 16, 't'], ['Nota', 36, 't']],
+      filas: lista.map(s => [s.deal, s.fecha, s.stock, s.carroLlega ? 'Sí' : 'No', s.carroLlega || '', Math.max(0, diffDays(t, s.fecha)), s.cliente, s.telefono, s.reparto.map(r => vendName(r.vendedorId)).join(', '), s.gananciaBruta || '', s.monto, Number(s.prestamoInterno) || '', okSale(s) ? 'Cheque en espera' : 'Por aprobar', s.nota])
     };
     const van = hoja.cols.map(c => !sinVer.includes(c[0]));
     return [{ ...hoja, cols: hoja.cols.filter((_, i) => van[i]), filas: hoja.filas.map(f => f.filter((_, i) => van[i])) }];
