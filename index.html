@@ -1017,7 +1017,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
           <label class="f">Nombre<input type="text" id="aNombre" autocomplete="off"></label>
           <label class="f">Correo con el que entra<input type="email" id="aCorreo" inputmode="email" autocomplete="off" placeholder="nombre@correo.com"></label>
           <label class="f">Teléfono<input type="tel" id="aTel" inputmode="tel" autocomplete="off" placeholder="Opcional"></label>
-          <label class="f solo-nube">Tipo de usuario<select id="aRol"><option value="vendedor">Vendedor</option><option value="asistente">Asistente</option><option value="bdc">BDC</option><option value="espectador">Espectador</option><option value="manager">Manager Assistant</option><option value="admin">Administrador</option></select></label>
+          <label class="f solo-nube">Tipo de usuario<select id="aRol"><option value="vendedor">Vendedor</option><option value="independiente">Vendedor independiente</option><option value="asistente">Asistente</option><option value="bdc">BDC</option><option value="espectador">Espectador</option><option value="manager">Manager Assistant</option><option value="admin">Administrador</option></select></label>
           <label class="f" id="aPlanWrap">Plan<select id="aPlan"></select></label>
           <div class="form-actions"><button class="btn" type="submit" id="aSubmit">Crear usuario</button></div>
         </div>
@@ -1091,6 +1091,11 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   const money = (n) => { const s = nf.format(Math.abs(n || 0)); return (n < 0 ? '−$' : '$') + (/\.\d$/.test(s) ? s + '0' : s); };   // $570.10, no $570.1
 
   const PLANES = { con_publicidad: 'Paga su publicidad', sin_publicidad: 'No paga publicidad' };
+  // Vendedor independiente: vende y reporta como un vendedor, pero cobra todo el Broker Fee. La compañía no le pone publicidad:
+  // no entra en la división de la publicidad ni se le calcula rentabilidad. Es un plan más (INDEP), que no tiene tarifa.
+  const INDEP = 'independiente', esIndep = (id) => planOf(id) === INDEP;
+  const planNom = (pl) => pl === INDEP ? 'Vendedor independiente' : PLANES[pl] || '';
+  const planTxt = (pl) => pl === INDEP ? 'Vendedor independiente · todo el Broker Fee' : `${PLANES[pl]} · ${money(state.tarifas[pl])} por venta`;
   const DEFAULT_TARIFAS = { con_publicidad: 1100, sin_publicidad: 700 };
 
   // ---------- estado ----------
@@ -1786,7 +1791,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
         tv += n; tg += g; tm += m;
         const pl = planOf(v.id);
         const abre = state.isAdmin ? { class: 'abre' + (vendSel === v.id ? ' me' : ''), onclick: () => abrirVend(v.id) } : mine1(r) ? { class: 'me' } : {};
-        return el('tr', abre, [el('td', {}, [`${pos}. `, state.isAdmin ? el('button', { class: 'vlink', type: 'button', text: v.nombre || 'Sin nombre', 'aria-expanded': String(vendSel === v.id), 'aria-controls': 'vendPanel' }) : `${v.nombre || 'Sin nombre'}${v.id === meId() ? ' (tú)' : ''}`, el('span', { class: 'sub', text: AUX[pl] ? `${AUX[pl]} · ${auxTxt(v.id)}` : pl ? `${PLANES[pl]} · ${money(tarifaOf(v.id))} por venta` : 'Sin plan asignado' })]), el('td', { class: 'r', text: String(n) }), el('td', { class: 'r', text: money(g) }), mCell(money(m))]);
+        return el('tr', abre, [el('td', {}, [`${pos}. `, state.isAdmin ? el('button', { class: 'vlink', type: 'button', text: v.nombre || 'Sin nombre', 'aria-expanded': String(vendSel === v.id), 'aria-controls': 'vendPanel' }) : `${v.nombre || 'Sin nombre'}${v.id === meId() ? ' (tú)' : ''}`, el('span', { class: 'sub', text: AUX[pl] ? `${AUX[pl]} · ${auxTxt(v.id)}` : pl ? planTxt(pl) : 'Sin plan asignado' })]), el('td', { class: 'r', text: String(n) }), el('td', { class: 'r', text: money(g) }), mCell(money(m))]);
       }));
       tf.replaceChildren(vends.length > 1 ? el('tr', {}, [el('td', { text: 'Total' }), el('td', { class: 'r', text: String(tv) }), el('td', { class: 'r', text: money(tg) }), el('td', hideM ? { class: 'r', hidden: '' } : { class: 'r', text: money(tm) })]) : '');
     }
@@ -2100,6 +2105,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   const capFor = (vid, bruta = 0) => {
     const t = tarifaOf(vid); if (t == null || esAux(vid)) return 0;
     const b = Number(bruta) || 0;
+    if (esIndep(vid)) return b;
     if (b > 1200 && b < 1700 && planOf(vid) === 'sin_publicidad') return FIJO_MEDIO;
     if (b > 0 && b < 1700) return Math.round(b * PCT_BAJO[planOf(vid)] * 100) / 100;
     if (b < 2000) return t;
@@ -2173,7 +2179,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       if (d.bdc || d.asis) { inp.placeholder = d.bdc ? 'Monto fijo' : 'Monto'; if (!d.monto) inp.value = ''; }
       const fixed = !state.isAdmin && d.vid === meId();
       return el('div', { class: 'rrow' }, [
-        el('div', { class: 'nm' }, [vendName(d.vid) + (d.vid === meId() ? ' (tú)' : ''), el('span', { class: 'sub', text: d.bdc ? 'BDC · monto fijo, no cambia con el Broker Fee' : d.asis ? 'Asistente · baja en proporción si baja el Broker Fee' : i ? (PLANES[planOf(d.vid)] || 'Sin plan') : `${PLANES[planOf(d.vid)] || 'Sin plan'} · a repartir ${money(cap)}${vendDraft().length > 1 ? ' · se le cuenta la venta' : ''}` })]),
+        el('div', { class: 'nm' }, [vendName(d.vid) + (d.vid === meId() ? ' (tú)' : ''), el('span', { class: 'sub', text: d.bdc ? 'BDC · monto fijo, no cambia con el Broker Fee' : d.asis ? 'Asistente · baja en proporción si baja el Broker Fee' : i ? (planNom(planOf(d.vid)) || 'Sin plan') : `${planNom(planOf(d.vid)) || 'Sin plan'} · a repartir ${money(cap)}${vendDraft().length > 1 ? ' · se le cuenta la venta' : ''}` })]),
         inp,
         fixed ? el('span') : el('button', { class: 'btn danger small', type: 'button', text: 'Quitar', onclick: () => { draft = draft.filter(x => x !== d); equalSplit(); renderReparto(); } })
       ]);
@@ -2319,10 +2325,10 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       // quien ya no tiene plan no tiene regla que aplicar: baja lo mismo que bajó el cheque
       const tope = tarifaOf(ids[0]) == null || esAux(ids[0]) ? (total + fijo) * m / antes.bruta : cents(capFor(ids[0], m));
       queda = Math.min(total, Math.max(0, Math.round(tope) - fijo));
-    }
+    } else if (ids.length && esIndep(ids[0]) && m > antes.bruta && total + fijo >= cents(antes.bruta)) queda = cents(m) - fijo;   // el independiente cobra todo el Broker Fee: si el cheque trae más, sube
     const partes = tiene.map(v => total ? Math.floor(v * queda / total) : 0);
     if (partes.length) partes[0] += queda - partes.reduce((x, y) => x + y, 0);   // los centavos sueltos, al primero: la suma es exacta
-    return { antes, cambia: cents(m) !== cents(antes.bruta), baja: queda < total, pago: Object.fromEntries([...ids.map((id, i) => [id, partes[i] / 100]), ...fijos.map(r => [r.vendedorId, paga(r) / 100])]), total: (queda + fijo) / 100, antesTotal: (total + fijo) / 100 };
+    return { antes, cambia: cents(m) !== cents(antes.bruta), baja: queda !== total, pago: Object.fromEntries([...ids.map((id, i) => [id, partes[i] / 100]), ...fijos.map(r => [r.vendedorId, paga(r) / 100])]), total: (queda + fijo) / 100, antesTotal: (total + fijo) / 100 };
   }
   const ponAprob = (s, reparto) => {
     const ap = state.aprob[s.id]; if (!ap) return null;
@@ -2346,7 +2352,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     const x = ajusteCheque(s, m), b = x.antes.bruta;
     if (!x.cambia) return 'Coincide con el Broker Fee.';
     if (!(b > 0)) return `El Broker Fee queda en ${money(m)}.`;
-    if (m > b) return `El Broker Fee sube de ${money(b)} a ${money(m)}. Los vendedores cobran lo mismo; la diferencia queda para la compañía.`;
+    if (m > b) return `El Broker Fee sube de ${money(b)} a ${money(m)}. ` + (x.baja ? x.antes.reparto.filter(r => !r.bdc).map(r => `${nombreParte(r)}: ${money(Number(x.antes.pagado[r.vendedorId]) || 0)} → ${money(x.pago[r.vendedorId])}`).join(' · ') + '.' : 'Los vendedores cobran lo mismo; la diferencia queda para la compañía.');
     return `El Broker Fee baja de ${money(b)} a ${money(m)}. ` + (x.baja ? x.antes.reparto.map(r => [r, Number(x.antes.pagado[r.vendedorId]) || 0, x.pago[r.vendedorId]]).map(([r, a, v]) => r.bdc ? `${nombreParte(r)}: ${money(v)}, igual` : `${nombreParte(r)}: ${money(a)} → ${money(v)}`).join(' · ') + '.' : 'Los vendedores cobran lo mismo.')
       + ` Compañía: ${money(b - x.antesTotal)} → ${money(m - x.total)}.`;
   }
@@ -2468,8 +2474,8 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     const sinPlan = vs.filter(v => !planOf(v.id) && !esAdmin(v) && !esEspect(v)).length;
     $('aPlanWrap').hidden = state.nube && $('aRol').value !== 'vendedor';
     if (state.nube) {
-      $('usuariosLbl').textContent = 'Cada persona entra con su cuenta de Google, usando el correo que aparece aquí. Un administrador ve y cambia todo; un espectador mira sin cambiar nada y sin ver la publicidad; un Manager Assistant trabaja las ventas, los cheques y los pagos como el administrador, sin ver lo demás; un vendedor, un asistente o un BDC solo ve lo suyo.';
-      $('aRolNota').textContent = $('aRol').value === 'admin' ? 'Un administrador puede ver y cambiar todo: ventas, pagos, tarifas y usuarios.' : $('aRol').value === 'bdc' ? 'Un BDC cobra el monto fijo que se escriba en cada venta. No tiene plan, no reporta ventas y no entra en los rankings.' : $('aRol').value === 'asistente' ? 'Un asistente es un vendedor auxiliar: cobra el monto que se escriba en cada venta y, si el Broker Fee baja, baja en la misma proporción que el del vendedor. No tiene plan, no reporta ventas y no entra en los rankings.' : $('aRol').value === 'espectador' ? 'Un espectador ve las ventas, los cheques, los pagos y lo que gana la compañía, pero no puede cambiar nada. No ve el gasto de publicidad ni la pestaña Equipo.' : $('aRol').value === 'manager' ? 'Un Manager Assistant solo ve las pestañas Ventas, Cheques y Pagos, de todo el equipo. En ellas hace lo mismo que el administrador: reportar, aprobar, editar y borrar ventas, declarar cheques y registrar pagos. No ve el Resumen, el gasto de publicidad ni la pestaña Equipo.' : '';
+      $('usuariosLbl').textContent = 'Cada persona entra con su cuenta de Google, usando el correo que aparece aquí. Un administrador ve y cambia todo; un espectador mira sin cambiar nada y sin ver la publicidad; un Manager Assistant trabaja las ventas, los cheques y los pagos como el administrador, sin ver lo demás; un vendedor (también el independiente), un asistente o un BDC solo ve lo suyo.';
+      $('aRolNota').textContent = $('aRol').value === INDEP ? 'Un vendedor independiente vende y reporta como cualquier vendedor, pero cobra todo el Broker Fee de sus ventas. La compañía no le pone publicidad: no entra en la división de la publicidad ni se le calcula rentabilidad.' : $('aRol').value === 'admin' ? 'Un administrador puede ver y cambiar todo: ventas, pagos, tarifas y usuarios.' : $('aRol').value === 'bdc' ? 'Un BDC cobra el monto fijo que se escriba en cada venta. No tiene plan, no reporta ventas y no entra en los rankings.' : $('aRol').value === 'asistente' ? 'Un asistente es un vendedor auxiliar: cobra el monto que se escriba en cada venta y, si el Broker Fee baja, baja en la misma proporción que el del vendedor. No tiene plan, no reporta ventas y no entra en los rankings.' : $('aRol').value === 'espectador' ? 'Un espectador ve las ventas, los cheques, los pagos y lo que gana la compañía, pero no puede cambiar nada. No ve el gasto de publicidad ni la pestaña Equipo.' : $('aRol').value === 'manager' ? 'Un Manager Assistant solo ve las pestañas Ventas, Cheques y Pagos, de todo el equipo. En ellas hace lo mismo que el administrador: reportar, aprobar, editar y borrar ventas, declarar cheques y registrar pagos. No ve el Resumen, el gasto de publicidad ni la pestaña Equipo.' : '';
     }
     $('eqBadge').hidden = !sinPlan; $('eqBadge').textContent = sinPlan;
     const fail = (e) => showStatus('No se pudo guardar: ' + (e && e.message || 'error'));
@@ -2498,14 +2504,14 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       // tipo de usuario: solo se elige en los usuarios creados aquí; el cambio vale desde la próxima vez que esa persona abra la página
       let tipo = el('span', { text: 'Vendedor' });
       if (v.manual) {
-        tipo = el('select', { id: 'rol-' + v.id, 'aria-label': 'Tipo de usuario de ' + (v.nombre || 'usuario') }, [el('option', { value: 'vendedor', text: 'Vendedor' }), el('option', { value: 'asistente', text: 'Asistente' }), el('option', { value: 'bdc', text: 'BDC' }), el('option', { value: 'espectador', text: 'Espectador' }), el('option', { value: 'manager', text: 'Manager Assistant' }), el('option', { value: 'admin', text: 'Administrador' })]);
-        tipo.value = v.rol === 'admin' || esEspect(v) ? v.rol : esAux(v.id) ? planOf(v.id) : 'vendedor';
+        tipo = el('select', { id: 'rol-' + v.id, 'aria-label': 'Tipo de usuario de ' + (v.nombre || 'usuario') }, [el('option', { value: 'vendedor', text: 'Vendedor' }), el('option', { value: INDEP, text: 'Vendedor independiente' }), el('option', { value: 'asistente', text: 'Asistente' }), el('option', { value: 'bdc', text: 'BDC' }), el('option', { value: 'espectador', text: 'Espectador' }), el('option', { value: 'manager', text: 'Manager Assistant' }), el('option', { value: 'admin', text: 'Administrador' })]);
+        tipo.value = v.rol === 'admin' || esEspect(v) ? v.rol : esAux(v.id) || esIndep(v.id) ? planOf(v.id) : 'vendedor';
         tipo.addEventListener('change', async () => {
           const r = tipo.value, plan = db.doc('planes/' + v.id);
           try {
-            const era = esAux(v.id);
-            await db.doc('vendedores/' + v.id).update({ rol: r });   // primero el tipo: de él depende lo que el servidor le deja ver
-            if (AUX[r]) await plan.set({ plan: r, actualizado: Date.now() });
+            const era = esAux(v.id) || esIndep(v.id);
+            await db.doc('vendedores/' + v.id).update({ rol: r === INDEP ? 'vendedor' : r });   // primero el tipo: de él depende lo que el servidor le deja ver
+            if (AUX[r] || r === INDEP) await plan.set({ plan: r, actualizado: Date.now() });
             else if (era || MIRA[r] && planOf(v.id)) await plan.delete();   // el espectador no tiene plan, y a quien vuelve a vendedor hay que elegírselo
           } catch (e) { fail(e); }
         });
@@ -2542,7 +2548,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
           !v.manual && !planOf(v.id) && v.id !== meId() ? el('span', { class: 'sub', text: 'Dale acceso en el usuario que tenga ese correo.' }) : null]),
         el('td', {}, correoCell(v)),
         el('td', { class: 'solo-nube' }, tipo),
-        el('td', {}, esAux(v.id) ? (esBdc(v.id) ? 'Monto fijo en cada venta' : 'El monto de cada venta') : (esAdmin(v) || esEspect(v)) && !planOf(v.id) ? '—' : sel),
+        el('td', {}, esIndep(v.id) ? 'Todo el Broker Fee' : esAux(v.id) ? (esBdc(v.id) ? 'Monto fijo en cada venta' : 'El monto de cada venta') : (esAdmin(v) || esEspect(v)) && !planOf(v.id) ? '—' : sel),
         el('td', {}, cuenta),
         el('td', { class: 'r', text: String(vv.filter(s => cuentaPara(s, v.id)).length) }),
         el('td', { class: 'r', text: money(sum(vv, gan)) }),
@@ -2554,7 +2560,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       const limpio = !partsOf(v.id).length && !pagadoA(v.id);
       return el('tr', {}, [
         el('td', {}, [v.nombre || 'Sin nombre', v.telefono ? el('span', { class: 'sub', text: v.telefono }) : null]),
-        el('td', { text: esAux(v.id) ? AUX[planOf(v.id)] : planOf(v.id) ? PLANES[planOf(v.id)] : 'Sin plan' }),
+        el('td', { text: esAux(v.id) ? AUX[planOf(v.id)] : planOf(v.id) ? planNom(planOf(v.id)) : 'Sin plan' }),
         el('td', { text: new Date(v.baja).toLocaleDateString('es') }),
         el('td', { class: 'acts' }, el('div', { class: 'row-actions' }, [
           el('button', { class: 'btn small', type: 'button', text: 'Reactivar', onclick: () => db.doc('vendedores/' + v.id).update({ baja: null }).catch(fail) }),
@@ -2636,7 +2642,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     const pl = planOf(meId());
     if (state.espect) return $('pPlan').replaceChildren(el('span', { class: 'pill', text: soyMgr() ? 'Manager Assistant · trabajas las ventas, los cheques y los pagos de todo el equipo' : 'Espectador · puedes ver, pero no cambiar nada' }));
     $('pPlan').replaceChildren(pl
-      ? el('span', { class: 'pill', text: AUX[pl] ? `${AUX[pl]} · ganas ${esBdc(meId()) ? 'un monto fijo' : 'el monto que se ponga'} en cada venta` : `${PLANES[pl]} · ganas ${money(state.tarifas[pl])} por venta` })
+      ? el('span', { class: 'pill', text: AUX[pl] ? `${AUX[pl]} · ganas ${esBdc(meId()) ? 'un monto fijo' : 'el monto que se ponga'} en cada venta` : pl === INDEP ? 'Vendedor independiente · ganas todo el Broker Fee de tus ventas' : `${PLANES[pl]} · ganas ${money(state.tarifas[pl])} por venta` })
       : el('span', { class: 'pill warn', text: p ? 'Pendiente: el administrador debe activar tu perfil' : 'Se asigna después de crear tu perfil' }));
     if (p) {
       const mias = partsOf(meId());
@@ -2876,11 +2882,11 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     if (!nombre) return formMsg('aMsg', 'Escribe el nombre del vendedor.', true);
     if (!okCorreo(correo)) return formMsg('aMsg', 'Escribe el correo con el que va a entrar.', true);
     if (state.profiles.some(p => p.manual && !p.baja && normCorreo(p.correo) === correo)) return formMsg('aMsg', 'Ya hay un usuario con ese correo.', true);
-    const rol = state.nube ? $('aRol').value : 'vendedor', admin = rol === 'admin', aux = AUX[rol], esp = !!MIRA[rol];
+    const rol = state.nube ? $('aRol').value : 'vendedor', admin = rol === 'admin', ind = rol === INDEP, aux = AUX[rol] || (ind ? 'Vendedor independiente' : ''), esp = !!MIRA[rol];
     if (!admin && !aux && !esp && !PLANES[plan]) return formMsg('aMsg', 'Elige su plan.', true);
     $('aSubmit').disabled = true;
     try {
-      const ref = await db.collection('vendedores').add({ nombre, correo, telefono, manual: true, creado: Date.now(), ...(state.nube ? { rol } : {}) });
+      const ref = await db.collection('vendedores').add({ nombre, correo, telefono, manual: true, creado: Date.now(), ...(state.nube ? { rol: ind ? 'vendedor' : rol } : {}) });
       if (!admin && !esp) await db.doc('planes/' + ref.id).set({ plan: aux ? rol : plan, actualizado: Date.now() });
       formMsg('aMsg', `${admin ? 'Administrador' : aux ? aux : esp ? MIRA[rol] : 'Usuario'} creado: ${nombre}. Compártele la página a ${correo} para que pueda entrar.`);
       if (state.nube) { $('aRol').value = 'vendedor'; renderEquipo(); }
@@ -3188,7 +3194,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       render();
     }, () => {});
     db.collection('planes').onSnapshot(snap => {
-      state.planes = Object.fromEntries(snap.docs.map(clean).filter(p => PLANES[p.plan] || AUX[p.plan]).map(p => [p.id, p.plan]));
+      state.planes = Object.fromEntries(snap.docs.map(clean).filter(p => PLANES[p.plan] || AUX[p.plan] || p.plan === INDEP).map(p => [p.id, p.plan]));
       render();
     }, () => {});
 
