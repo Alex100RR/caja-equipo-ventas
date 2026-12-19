@@ -1773,7 +1773,8 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       tf.replaceChildren();
     } else {
       let tv = 0, tg = 0, tm = 0;
-      const rows = vends.map(v => {
+      // el vendedor independiente no sale en esta lista (solo él ve su propia fila): sus ventas cuentan en los totales de arriba, no aquí
+      const rows = vends.filter(v => !esIndep(v.id) || (!state.isAdmin && v.id === meId())).map(v => {
         const vs = partsOf(v.id).filter(okSale);
         const p = vs.filter(s => inRange(s, range));
         // la venta se le cuenta solo al vendedor principal (el primero); los demás ganan su parte pero no suman venta
