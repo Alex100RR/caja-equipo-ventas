@@ -876,6 +876,8 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
           <label class="f">Préstamo<select id="sPTipo" required><option value="" disabled selected>Elige una opción</option><option value="no">Sin préstamo</option><option value="dealer">Préstamo del dealer</option><option value="interno">Préstamo interno</option></select></label>
           <label class="f" id="sPMontoWrap" hidden>Monto del préstamo ($)<input type="number" id="sPMonto" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></label>
           <label class="f">Número de stock<input type="text" id="sStock" maxlength="40" autocomplete="off" required></label>
+          <label class="f">¿El carro está en camino?<select id="sCamino"><option value="no">No, ya está aquí</option><option value="si">Sí, está en camino</option></select></label>
+          <label class="f" id="sCaminoWrap" hidden>¿En cuántos días llega?<input type="number" id="sCaminoDias" min="0" max="365" step="1" inputmode="numeric" placeholder="Días"></label>
           <div class="f-tit" id="sPdfWrap" hidden>PDF (opcional)
             <div class="pdf-caja"><input type="file" id="sPdf" accept="application/pdf,.pdf" class="vh" aria-label="Añadir un PDF a la venta"><label class="btn ghost" for="sPdf" id="sPdfBtn">Añadir PDF</label><span id="sPdfNom"></span><button class="btn ghost small" type="button" id="sPdfQuitar" hidden>Quitar</button></div>
           </div>
@@ -1854,7 +1856,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     $('fichaCuerpo').replaceChildren(...[
       grupo('Venta', [
         dato('Estado', cancelada(s) ? pill('bad', 'Cancelada') : okSale(s) ? pill('', 'Aprobada') : waiting(s) ? pill('warn', 'Por aprobar') : pill('bad', 'Rechazada')),
-        dato('Fecha', fmtDate(s.fecha)), dato('Número de deal', s.deal && String(s.deal)), dato('Número de stock', s.stock && String(s.stock)), dato('Teléfono', telLink(s)),
+        dato('Fecha', fmtDate(s.fecha)), dato('Número de deal', s.deal && String(s.deal)), dato('Número de stock', s.stock && String(s.stock)), dato('Carro', s.carroLlega ? pill(diffDays(s.carroLlega, today()) < 0 ? 'bad' : 'warn', caminoTxt(s).replace('Carro en camino · ', 'En camino · ')) : null), dato('Teléfono', telLink(s)),
         dato('Registrada', fmtDate(regDate(s)) + (quienReg ? ' por ' + quienReg : '')), dato('Nota', s.nota)]),
       s.oculta ? null : el('section', {}, [el('h3', { text: 'PDF' }), state.nube && s.pdf
         ? el('div', { class: 'ficha-pdf' }, [el('span', { text: s.pdf.n || 'documento.pdf' }), el('div', { class: 'row-actions' }, [
@@ -1904,7 +1906,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       const bad = !okSale(s) && !waiting(s) || okSale(s) && chqEst(s) === 'rebotado';
       return el('tr', abreFicha(s), [
         el('td', { class: 'num', text: fmtDate(s.fecha) }),
-        el('td', {}, [nombreFicha(s), el('span', { class: 'sub', text: [s.telefono, s.deal && 'Deal ' + s.deal, s.stock && 'Stock ' + s.stock, numCheque(s) && 'Cheque No. ' + numCheque(s)].filter(Boolean).join(' · ') }), s.nota ? el('span', { class: 'sub', text: s.nota }) : null, pdfLink(s)]),
+        el('td', {}, [nombreFicha(s), el('span', { class: 'sub', text: [s.telefono, s.deal && 'Deal ' + s.deal, s.stock && 'Stock ' + s.stock, numCheque(s) && 'Cheque No. ' + numCheque(s)].filter(Boolean).join(' · ') }), s.carroLlega ? el('span', { class: 'sub', text: caminoTxt(s) }) : null, s.nota ? el('span', { class: 'sub', text: s.nota }) : null, pdfLink(s)]),
         el('td', {}, s.reparto.map(r => el('span', { style: 'display:block;white-space:nowrap', text: `${nombreParte(r)}${r.vendedorId === meId() ? ' (tú)' : ''}${r.oculto ? '' : ' · ' + money(shareOf(s, r.vendedorId))}` }))),
         el('td', { class: 'r' }, s.prestamoInterno > 0 || s.prestamoDealer > 0 ? [
           s.prestamoInterno > 0 ? el('div', {}, [s.oculta ? null : money(s.prestamoInterno), el('span', { class: 'sub', text: 'Interno' + ((state.chq[s.id] || {}).prestamoSaldado ? ' · pagado' : ' · por pagar') }),
@@ -1917,6 +1919,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
         el('td', { class: 'acts' }, el('div', { class: 'row-actions' }, [
           edita() && !okSale(s) && !cancelada(s) ? el('button', { class: 'btn small', type: 'button', text: 'Aprobar', onclick: () => decide(s, 'aprobada') }) : null,
           edita() && waiting(s) ? el('button', { class: 'btn danger small', type: 'button', text: 'Rechazar', onclick: () => decide(s, 'rechazada') }) : null,
+          edita() && s.carroLlega ? el('button', { class: 'btn ghost small', type: 'button', text: 'El carro llegó', onclick: () => ponNumero(s, { carroLlega: null }).catch(e => showStatus('No se pudo guardar: ' + (e && e.message || 'error'))) }) : null,
           edita() || (esMia(s) && !okSale(s)) ? el('button', { class: 'btn ghost small', type: 'button', text: 'Editar', onclick: () => startEdit(s) }) : null,
           edita() || (esMia(s) && !okSale(s)) ? armedDelete('Borrar', async () => {
             // una venta que viene de un lote del historial no tiene documento propio: se marca como borrada
@@ -2155,6 +2158,9 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     capVisto = cap;
   });
   // hay que elegir una opción; «Sin préstamo» también cuenta como respuesta
+  // Carro en camino: se guarda el día en que llega (carroLlega), contado desde hoy; sin esa fecha, el carro ya está aquí.
+  const caminoTxt = (s) => { if (!s.carroLlega) return ''; const n = diffDays(s.carroLlega, today()); return 'Carro en camino · ' + (n > 1 ? `llega en ${n} días (${fmtDate(s.carroLlega)})` : n === 1 ? 'llega mañana' : n === 0 ? 'llega hoy' : `debía llegar el ${fmtDate(s.carroLlega)}`); };
+  $('sCamino').addEventListener('change', () => { const si = $('sCamino').value === 'si'; $('sCaminoWrap').hidden = !si; if (si) $('sCaminoDias').focus(); });
   const prestTipo = () => { const v = $('sPTipo').value; return v === 'no' ? '' : v; };
   $('sPTipo').addEventListener('change', () => { $('sPMontoWrap').hidden = !prestTipo(); if (prestTipo()) $('sPMonto').focus(); });
 
@@ -2219,7 +2225,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
 
   function chqCells(s) {
     return [
-      el('td', {}, [s.deal ? String(s.deal) : '—', s.stock ? el('span', { class: 'sub', text: 'Stock ' + s.stock }) : null, numCheque(s) ? el('span', { class: 'sub', text: 'Cheque No. ' + numCheque(s) }) : null, pdfLink(s)]),
+      el('td', {}, [s.deal ? String(s.deal) : '—', s.stock ? el('span', { class: 'sub', text: 'Stock ' + s.stock }) : null, s.carroLlega ? el('span', { class: 'sub', text: caminoTxt(s) }) : null, numCheque(s) ? el('span', { class: 'sub', text: 'Cheque No. ' + numCheque(s) }) : null, pdfLink(s)]),
       el('td', {}, [s.gananciaBruta ? money(s.gananciaBruta) : '—', s.antesCheque ? el('span', { class: 'sub', text: 'antes ' + money(s.antesCheque.bruta) }) : null]),
       el('td', {}, nombreFicha(s)),
       el('td', { class: 'num', text: fmtDate(s.fecha) }),
@@ -2681,7 +2687,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   const fieldErr = (id, t) => { formMsg('sMsg', t, true); const f = $(id); f.classList.add('invalid'); f.focus(); f.addEventListener('input', () => f.classList.remove('invalid'), { once: true }); };
   function resetSaleForm() {
     editing = null; pdfNuevo = null; pdfQuitar = false;
-    ['sCliente', 'sTel', 'sDeal', 'sBruta', 'sPTipo', 'sPMonto', 'sStock', 'sNota'].forEach(id => $(id).value = ''); $('sPMontoWrap').hidden = true;
+    ['sCliente', 'sTel', 'sDeal', 'sBruta', 'sPTipo', 'sPMonto', 'sStock', 'sNota', 'sCaminoDias'].forEach(id => $(id).value = ''); $('sPMontoWrap').hidden = true; $('sCamino').value = 'no'; $('sCaminoWrap').hidden = true;
     $('sFecha').value = today(); $('sSubmit').textContent = 'Enviar venta'; $('sCancel').hidden = true;
     formMsg('scanMsg', '');
     draft = []; ensureDraft(); renderReparto();
@@ -2694,6 +2700,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     $('sBruta').value = s.gananciaBruta || ''; $('sStock').value = s.stock || ''; $('sNota').value = s.nota || '';
     const pi = Number(s.prestamoInterno) || 0, pd = Number(s.prestamoDealer) || 0;
     $('sPTipo').value = pi > 0 ? 'interno' : pd > 0 ? 'dealer' : 'no'; $('sPMonto').value = pi || pd || ''; $('sPMontoWrap').hidden = !prestTipo();
+    $('sCamino').value = s.carroLlega ? 'si' : 'no'; $('sCaminoWrap').hidden = !s.carroLlega; $('sCaminoDias').value = s.carroLlega ? Math.max(0, diffDays(s.carroLlega, today())) : '';
     draft = s.reparto.map(r => ({ vid: r.vendedorId, monto: Number(r.monto) || 0, ...marca(r) }));
     draft.forEach(d => { if (d.asis) { d.base = d.monto; d.pool = draftSum(); } });
     renderReparto();
@@ -2731,9 +2738,11 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     const intacta = editing && estadoDe(editing) === 'aprobada' && Number(editing.gananciaBruta) === bruta && editing.reparto.length === draft.length
       && draft.every((d, i) => editing.reparto[i].vendedorId === d.vid && Number(editing.reparto[i].monto) === d.monto);
     if (repartoErr() && !intacta) return formMsg('sMsg', repartoErr() + '. Corrige el reparto para guardar la venta.', true);
+    const enCamino = $('sCamino').value === 'si', caminoDias = Math.round(Number($('sCaminoDias').value));
+    if (enCamino && (String($('sCaminoDias').value).trim() === '' || !(caminoDias >= 0 && caminoDias <= 365))) { $('sCaminoDias').classList.add('invalid'); $('sCaminoDias').focus(); return formMsg('sMsg', 'Pon en cuántos días llega el carro (de 0 a 365).', true); }
     const reparto = draft.map(d => ({ vendedorId: d.vid, monto: d.monto, ...marca(d) }));
     // toda venta se paga con cheque: queda pendiente hasta que el administrador declare si se pagó
-    const doc = { fecha, cliente, telefono: $('sTel').value.trim(), deal: $('sDeal').value.trim(), stock: $('sStock').value.trim(), gananciaBruta: bruta, reparto, metodo: 'cheque', chequeFecha: fecha, monto: draftSum(), prestamoDealer: pTipo === 'dealer' ? pMonto : 0, prestamoInterno: pTipo === 'interno' ? pMonto : 0, nota: $('sNota').value.trim(), creado: Date.now(), registradoPor: state.uid };
+    const doc = { fecha, cliente, telefono: $('sTel').value.trim(), deal: $('sDeal').value.trim(), stock: $('sStock').value.trim(), gananciaBruta: bruta, reparto, metodo: 'cheque', chequeFecha: fecha, monto: draftSum(), prestamoDealer: pTipo === 'dealer' ? pMonto : 0, prestamoInterno: pTipo === 'interno' ? pMonto : 0, nota: $('sNota').value.trim(), carroLlega: enCamino ? addDays(today(), caminoDias) : null, creado: Date.now(), registradoPor: state.uid };
     const owner = state.isAdmin ? reparto[0].vendedorId : cuentaVentas();
     $('sSubmit').disabled = true; formMsg('sMsg', 'Guardando…');
     try {
