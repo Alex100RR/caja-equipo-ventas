@@ -777,6 +777,10 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       <div class="fig" id="figRent" hidden><span class="k" id="kRent">Qué tan rentable eres para la compañía</span><span class="v" id="vRent">—</span><span class="s" id="sRent">&nbsp;</span><span class="s" id="dRent" hidden></span></div>
     </div>
 
+    <div class="panel" id="caminoPanelR" hidden>
+      <div class="ph">Carros en camino <small id="caminoLblR"></small></div>
+      <div class="camino" id="caminoListR"></div>
+    </div>
     <div class="panel" id="dispPanel" hidden>
       <div class="ph"><span>Negocios con cheque disponible</span> <small id="dispLbl"></small></div>
       <div class="tbl-wrap"><table>
@@ -1906,11 +1910,11 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   const AUTO = '<svg viewBox="0 0 30 20" aria-hidden="true"><path fill="currentColor" d="M3 13.5V11c0-1 .7-1.8 1.7-2l3-.6 2.6-3.6C10.900 4 11.800 3.500 12.800 3.500h6.400c1.200 0 2.300.6 2.900 1.600L24 8.200l2.600.7c.8.2 1.400 1 1.400 1.800v2.800c0 .6-.4 1-1 1h-1.200a3.200 3.200 0 0 0-6.300 0h-7a3.200 3.200 0 0 0-6.300 0H4c-.6 0-1-.4-1-1Zm8.600-5.300h9.800l-1.300-2.200c-.2-.3-.5-.5-.9-.5h-6.300c-.3 0-.6.1-.800.4l-1.500 2.300Z"/><circle fill="currentColor" cx="9.400" cy="15.200" r="2.300"/><circle fill="currentColor" cx="22.600" cy="15.200" r="2.300"/></svg>';
   function renderCamino() {
     const t = today(), lista = allSales().filter(s => s.carroLlega && involves(s) && estadoDe(s) !== 'rechazada' && !cancelada(s)).sort((a, b) => a.carroLlega.localeCompare(b.carroLlega) || a.fecha.localeCompare(b.fecha));
-    $('caminoPanel').hidden = !lista.length;
-    if (!lista.length) return $('caminoList').replaceChildren();
+    for (const x of ['', 'R']) { $('caminoPanel' + x).hidden = !lista.length; if (!lista.length) $('caminoList' + x).replaceChildren(); }
+    if (!lista.length) return;
     const tarde = lista.filter(s => s.carroLlega < t).length;
-    $('caminoLbl').textContent = `${lista.length} ${lista.length === 1 ? 'carro' : 'carros'}${tarde ? ` · ${tarde} con retraso` : ''}`;
-    $('caminoList').replaceChildren(...lista.map(s => {
+    for (const x of ['', 'R']) $('caminoLbl' + x).textContent = `${lista.length} ${lista.length === 1 ? 'carro' : 'carros'}${tarde ? ` · ${tarde} con retraso` : ''}`;
+    for (const x of ['', 'R']) $('caminoList' + x).replaceChildren(...lista.map(s => {
       const n = diffDays(s.carroLlega, t), total = Math.max(1, diffDays(s.carroLlega, s.fecha)), pct = Math.round(Math.min(100, Math.max(0, (total - Math.max(0, n)) / total * 100)));
       const auto = el('span', { class: 'cam-auto', style: `left:${pct}%` }); auto.innerHTML = AUTO;
       return el('article', { class: 'cam' + (n < 0 ? ' tarde' : n <= 1 ? ' pronto' : '') }, [
