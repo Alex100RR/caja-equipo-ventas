@@ -1802,7 +1802,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       n: allSales().filter(s => okSale(s) && inRange(s, range) && cuentaPara(s, v.id)).length,
       d: sum(partsOf(v.id).filter(s => okSale(s) && inRange(s, range)), gan) }));
     const rankList = (id, key, fmt) => {
-      const rows = rk.filter(r => !esAux(r.v.id)).sort((a, b) => b[key] - a[key] || (a.v.nombre || '').localeCompare(b.v.nombre || ''));
+      const rows = rk.filter(r => !esAux(r.v.id) && !esIndep(r.v.id)).sort((a, b) => b[key] - a[key] || (a.v.nombre || '').localeCompare(b.v.nombre || ''));
       const max = Math.max(0, ...rows.map(r => r[key]));
       $(id).replaceChildren(...(rows.length ? rows.map((r, i) => el('li', state.isAdmin ? { class: 'abre' + (vendSel === r.v.id ? ' me' : ''), onclick: () => abrirVend(r.v.id) } : r.v.id === meId() ? { class: 'me' } : {}, [
         el('span', { class: 'pos', text: String(i + 1) }),
