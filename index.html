@@ -675,6 +675,9 @@ body.soy-bdc #aReportar, body.soy-bdc .cols:has(> .panel > #rankCarros), body.so
 .cam-auto { position: absolute; top: 0; width: 30px; height: 20px; margin-left: -15px; color: var(--c); } .cam-auto svg { display: block; width: 100%; height: 100%; }
 .cam-pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: var(--t2); color: var(--muted); } .cam-pie b { color: var(--c); font-weight: 700; }
 @media (prefers-reduced-motion: no-preference) { .cam-ruta::before { animation: cam-ruta 1.1s linear infinite; } @keyframes cam-ruta { to { background-position: -18px 0; } } }
+.form-grid:has(> .deal-ya:not([hidden])) { grid-auto-flow: dense; }
+.deal-ya { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 14px; border: 1px solid var(--warn); border-radius: 12px; background: var(--warn-soft); color: var(--warn); font-size: var(--t2); font-weight: 500; }
+.deal-ya[hidden] { display: none; } .deal-ya > span { flex: 1 1 240px; min-width: 0; } .deal-ya strong { color: var(--ink); }
 /* Buscar culpable: una rueda de reconocimiento con un foco y una lupa que la recorren */
 nav.tabs .t-c { display: none; }
 @media (max-width: 820px) { nav.tabs .t-l { display: none; } nav.tabs .t-c { display: inline; } }
@@ -943,6 +946,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
           <label class="f">Nombre del cliente<input type="text" id="sCliente" autocomplete="off" required></label>
           <label class="f">Teléfono del cliente<input type="tel" id="sTel" inputmode="tel" autocomplete="off" required></label>
           <label class="f">Número de deal<input type="text" id="sDeal" autocomplete="off" required></label>
+          <div class="deal-ya" id="sDealYa" role="status" hidden></div>
           <label class="f">Broker Fee ($, máximo 5,000)<input type="number" id="sBruta" min="0" max="5000" step="0.01" inputmode="decimal" placeholder="0.00" required></label>
           <label class="f">Préstamo<select id="sPTipo" required><option value="" disabled selected>Elige una opción</option><option value="no">Sin préstamo</option><option value="dealer">Préstamo del dealer</option><option value="interno">Préstamo interno</option></select></label>
           <label class="f" id="sPMontoWrap" hidden>Monto del préstamo ($)<input type="number" id="sPMonto" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></label>
@@ -2331,7 +2335,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       const got = [];
       if (typeof d.cliente === 'string' && d.cliente.trim()) { $('sCliente').value = d.cliente.trim().slice(0, 120); got.push('cliente'); }
       if (d.telefono != null && String(d.telefono).trim()) { $('sTel').value = String(d.telefono).trim().slice(0, 40); got.push('teléfono'); }
-      if (d.deal != null && String(d.deal).trim()) { $('sDeal').value = String(d.deal).trim().slice(0, 60); got.push('número de negocio'); }
+      if (d.deal != null && String(d.deal).trim()) { $('sDeal').value = String(d.deal).trim().slice(0, 60); got.push('número de negocio'); dealRevisa(); }
       const gb = Number(d.gananciaBruta);
       if (d.gananciaBruta != null && gb > 0) { $('sBruta').value = gb; got.push('Broker Fee'); }
       const missing = []; let added = 0;
@@ -2726,6 +2730,32 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     }
   }
 
+  // ---------- aviso de deal repetido al reportar ----------
+  // Al escribir el número de deal se mira si ya hay una venta con ese número. Quien no recibe las ventas de los demás le pregunta
+  // al servidor (el mismo de «Buscar culpable»), que solo dice de quién es. No impide guardar: solo avisa y deja abrir la venta.
+  const dealYa = { t: 0, q: '' };
+  const dealKey = (v) => String(v == null ? '' : v).trim().toLowerCase();
+  function dealPinta(lista) {
+    const box = $('sDealYa'); box.hidden = !lista.length;
+    const est = { aprobada: 'aprobada', pendiente: 'por aprobar', rechazada: 'rechazada', cancelada: 'cancelada' };
+    box.replaceChildren(...lista.slice(0, 3).flatMap(v => {
+      const mia = allSales().find(s => s.id === v.id);
+      return [el('span', {}, ['Este número de deal ya está en el sistema: ', el('strong', { text: v.cliente || 'Sin nombre' }), ` · ${fmtDate(v.fecha)} · ${v.quien.join(', ') || 'Sin nombre'} · ${est[v.estado] || v.estado}.`, mia ? '' : ' No es una venta tuya: pídele al administrador que la revise.']),
+        mia ? el('button', { class: 'btn small', type: 'button', text: 'Abrir la venta', onclick: () => abrirFicha(mia) }) : null];
+    }).filter(Boolean));
+  }
+  function dealRevisa() {
+    const k = dealKey($('sDeal').value), otra = (id) => !(editing && editing.id === id); clearTimeout(dealYa.t); dealYa.q = k;
+    if (!k) return dealPinta([]);
+    const local = allSales().filter(s => !s.borrada && dealKey(s.deal) === k && otra(s.id))
+      .map(s => ({ id: s.id, fecha: s.fecha, cliente: s.cliente || '', estado: cancelada(s) ? 'cancelada' : estadoDe(s), quien: s.reparto.map(r => vendName(r.vendedorId)) }));
+    dealPinta(local);
+    if (local.length || k.length < 2 || !(state.nube && !state.realAdmin && !state.espect)) return;
+    dealYa.t = setTimeout(() => fetch('/api/culpable', { method: 'POST', headers: { 'content-type': 'application/json', 'x-caja': '1', accept: 'application/json' }, body: JSON.stringify({ q: k }) })
+      .then(r => r.ok ? r.json() : Promise.reject()).then(j => { if (dealYa.q === k) dealPinta((j.ventas || []).filter(v => dealKey(v.deal) === k && otra(v.id))); }).catch(() => {}), 500);
+  }
+  $('sDeal').addEventListener('input', dealRevisa);
+
   // ---------- buscar culpable ----------
   // Cualquiera busca una venta de todo el equipo y ve de quién es. Quien no recibe las ventas de los demás le pregunta al servidor
   // (api/culpable.js), que solo devuelve lo necesario para reconocer la venta: ni dinero, ni teléfono, ni notas.
@@ -2857,7 +2887,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   const fieldErr = (id, t) => { formMsg('sMsg', t, true); const f = $(id); f.classList.add('invalid'); f.focus(); f.addEventListener('input', () => f.classList.remove('invalid'), { once: true }); };
   function resetSaleForm() {
     editing = null; pdfNuevo = null; pdfQuitar = false;
-    ['sCliente', 'sTel', 'sDeal', 'sBruta', 'sPTipo', 'sPMonto', 'sStock', 'sNota', 'sCaminoDias', 'sPCobro'].forEach(id => $(id).value = ''); $('sPMontoWrap').hidden = true; $('sPCobroWrap').hidden = true; $('sCamino').value = 'no'; $('sCaminoWrap').hidden = true;
+    ['sCliente', 'sTel', 'sDeal', 'sBruta', 'sPTipo', 'sPMonto', 'sStock', 'sNota', 'sCaminoDias', 'sPCobro'].forEach(id => $(id).value = ''); $('sPMontoWrap').hidden = true; $('sPCobroWrap').hidden = true; dealRevisa(); $('sCamino').value = 'no'; $('sCaminoWrap').hidden = true;
     $('sFecha').value = today(); $('sSubmit').textContent = 'Enviar venta'; $('sCancel').hidden = true;
     formMsg('scanMsg', '');
     draft = []; ensureDraft(); renderReparto();
@@ -2869,7 +2899,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     $('sFecha').value = s.fecha || today(); $('sCliente').value = s.cliente || ''; $('sTel').value = s.telefono || ''; $('sDeal').value = s.deal || '';
     $('sBruta').value = s.gananciaBruta || ''; $('sStock').value = s.stock || ''; $('sNota').value = s.nota || '';
     const pi = Number(s.prestamoInterno) || 0, pd = Number(s.prestamoDealer) || 0;
-    $('sPTipo').value = pi > 0 ? 'interno' : pd > 0 ? 'dealer' : 'no'; $('sPMonto').value = pi || pd || ''; $('sPMontoWrap').hidden = !prestTipo(); $('sPCobro').value = pi > 0 ? limitePrest(s) : ''; cobroVe();
+    $('sPTipo').value = pi > 0 ? 'interno' : pd > 0 ? 'dealer' : 'no'; $('sPMonto').value = pi || pd || ''; $('sPMontoWrap').hidden = !prestTipo(); $('sPCobro').value = pi > 0 ? limitePrest(s) : ''; cobroVe(); dealRevisa();
     $('sCamino').value = s.carroLlega ? 'si' : 'no'; $('sCaminoWrap').hidden = !s.carroLlega; $('sCaminoDias').value = s.carroLlega ? Math.max(0, diffDays(s.carroLlega, today())) : '';
     draft = s.reparto.map(r => ({ vid: r.vendedorId, monto: Number(r.monto) || 0, ...marca(r) }));
     draft.forEach(d => { if (d.asis) { d.base = d.monto; d.pool = draftSum(); } });
