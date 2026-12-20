@@ -947,7 +947,8 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
           <label class="f">Teléfono del cliente<input type="tel" id="sTel" inputmode="tel" autocomplete="off" required></label>
           <label class="f">Número de deal<input type="text" id="sDeal" autocomplete="off" required></label>
           <div class="deal-ya" id="sDealYa" role="status" hidden></div>
-          <label class="f">Broker Fee ($, máximo 5,000)<input type="number" id="sBruta" min="0" max="5000" step="0.01" inputmode="decimal" placeholder="0.00" required></label>
+          <label class="f">¿Hubo Broker Fee?<select id="sHayFee"><option value="si">Sí</option><option value="no">No hubo Broker Fee</option></select></label>
+          <label class="f" id="sBrutaWrap">Broker Fee ($, máximo 5,000)<input type="number" id="sBruta" min="0" max="5000" step="0.01" inputmode="decimal" placeholder="0.00" required></label>
           <label class="f">Préstamo<select id="sPTipo" required><option value="" disabled selected>Elige una opción</option><option value="no">Sin préstamo</option><option value="dealer">Préstamo del dealer</option><option value="interno">Préstamo interno</option></select></label>
           <label class="f" id="sPMontoWrap" hidden>Monto del préstamo ($)<input type="number" id="sPMonto" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></label>
           <label class="f" id="sPCobroWrap" hidden>¿Cuándo se debe cobrar el préstamo?<input type="date" id="sPCobro"></label>
@@ -1235,6 +1236,8 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   const brutaCia = (s) => s.gananciaBruta - sum(s.reparto, r => shareOf(s, r.vendedorId));
   const waiting = (s) => estadoDe(s) === 'pendiente' && !cancelada(s);
   const gan = (s) => okSale(s) ? aprobShare(s, s.vendedorId) : 0;
+  // venta sin Broker Fee: cuenta como venta, pero no deja dinero ni espera cheque
+  const sinFeeS = (s) => s.metodo === 'sin_fee';
   const chqEst = (s) => (state.chq[s.id] || {}).estado || 'pendiente';
   const chqCuando = (s) => (state.chq[s.id] || {}).fecha || '';
   const debePrestamo = (s) => Number(s.prestamoInterno) > 0 && !(state.chq[s.id] || {}).prestamoSaldado;
@@ -1927,6 +1930,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   }
 
   function payPill(s) {
+    if (sinFeeS(s)) return el('span', { class: 'pill mute', text: 'Sin Broker Fee' });
     if (s.metodo === 'efectivo') return el('span', { class: 'pill mute', text: 'Efectivo' });
     if (s.metodo === 'transferencia') return el('span', { class: 'pill mute', text: 'Transferencia' });
     const e = chqEst(s);
@@ -1969,7 +1973,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
           el('a', { class: 'btn small', href: pdfUrl(s), target: '_blank', rel: 'noopener', text: 'Abrir PDF' }), el('a', { class: 'btn ghost small', href: pdfUrl(s), download: s.pdf.n || 'documento.pdf', text: 'Descargar' })])])
         : el('p', { class: 'sub', text: 'Esta venta no tiene PDF.' + (state.nube && editar ? ' Toca Editar para añadirlo.' : '') })]),
       grupo('Ganancia', [
-        dato('Broker Fee', s.gananciaBruta ? money(s.gananciaBruta) : ''), s.antesCheque ? dato('Broker Fee antes del cheque', money(s.antesCheque.bruta)) : null,
+        dato('Broker Fee', s.gananciaBruta ? money(s.gananciaBruta) : sinFeeS(s) ? 'No hubo' : ''), s.antesCheque ? dato('Broker Fee antes del cheque', money(s.antesCheque.bruta)) : null,
         ...(s.oculta ? [cuenta ? dato('Tu ganancia', money(shareOf(s, meId()))) : null, dato('Vendedores', s.reparto.filter(r => !r.bdc && !r.asis).map(nombreParte).join(', '))] : cuenta ? s.reparto.map(r => dato(nombreParte(r) + (r.vendedorId === meId() ? ' (tú)' : ''), money(shareOf(s, r.vendedorId)))) : [dato('Vendedores', names(s))]),
         cuenta && state.isAdmin && s.gananciaBruta ? dato('Compañía', money(brutaCia(s))) : null]),
       grupo('Préstamo', pi || pd ? [
@@ -2044,9 +2048,9 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
             gestiona() ? el('button', { class: 'btn ' + ((state.chq[s.id] || {}).prestamoSaldado ? 'ghost ' : '') + 'small', type: 'button', style: 'margin-top:4px', text: (state.chq[s.id] || {}).prestamoSaldado ? 'Deshacer pago' : 'Préstamo pagado', onclick: () => setSaldo(s, !(state.chq[s.id] || {}).prestamoSaldado) }) : null]) : null,
           s.prestamoDealer > 0 ? el('div', {}, [money(s.prestamoDealer), el('span', { class: 'sub', text: 'Del dealer' })]) : null
         ] : '—'),
-        el('td', { class: 'r' }, s.gananciaBruta ? [money(s.gananciaBruta), state.isAdmin && (okSale(s) || waiting(s)) ? el('span', { class: 'sub', text: 'Compañía ' + money(brutaCia(s)) }) : null] : '—'),
+        el('td', { class: 'r' }, s.gananciaBruta ? [money(s.gananciaBruta), state.isAdmin && (okSale(s) || waiting(s)) ? el('span', { class: 'sub', text: 'Compañía ' + money(brutaCia(s)) }) : null] : sinFeeS(s) ? 'No hubo' : '—'),
         el('td', { class: 'r' }, [!okSale(s) && !waiting(s) ? '—' : money(sc ? shareOf(s, sc) : total),
-          el('span', { class: 'sub' }, el('span', { class: 'pill ' + (cobrable(s) ? '' : bad ? 'bad' : 'warn'), text: cobrable(s) ? 'Disponible para cobrar' : okSale(s) && chqEst(s) === 'cobrado' ? 'Préstamo interno por pagar' : okSale(s) ? 'Cheque en espera' : waiting(s) ? 'Por aprobar' : cancelada(s) ? 'Cancelada' : 'Rechazada' }))]),
+          el('span', { class: 'sub' }, el('span', { class: 'pill ' + (cobrable(s) ? '' : bad ? 'bad' : 'warn'), text: sinFeeS(s) && okSale(s) ? 'Sin Broker Fee' : cobrable(s) ? 'Disponible para cobrar' : okSale(s) && chqEst(s) === 'cobrado' ? 'Préstamo interno por pagar' : okSale(s) ? 'Cheque en espera' : waiting(s) ? 'Por aprobar' : cancelada(s) ? 'Cancelada' : 'Rechazada' }))]),
         el('td', { class: 'acts' }, el('div', { class: 'row-actions' }, [
           edita() && !okSale(s) && !cancelada(s) ? el('button', { class: 'btn small', type: 'button', text: 'Aprobar', onclick: () => decide(s, 'aprobada') }) : null,
           edita() && waiting(s) ? el('button', { class: 'btn danger small', type: 'button', text: 'Rechazar', onclick: () => decide(s, 'rechazada') }) : null,
@@ -2124,7 +2128,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     const lista = ventasVistas.slice().sort((a, b) => b.fecha.localeCompare(a.fecha) || (Number(b.creado) || 0) - (Number(a.creado) || 0));
     const cuenta = (s) => okSale(s) || waiting(s);
     const estado = (s) => cancelada(s) ? 'Cancelada' : ({ aprobada: 'Aprobada', pendiente: 'Por aprobar', rechazada: 'Rechazada' })[estadoDe(s)] || estadoDe(s);
-    const cheque = (s) => estadoDe(s) === 'rechazada' ? '' : ({ cobrado: 'Disponible', rebotado: 'Cancelado' })[chqEst(s)] || 'En espera';
+    const cheque = (s) => estadoDe(s) === 'rechazada' ? '' : sinFeeS(s) ? 'Sin Broker Fee' : ({ cobrado: 'Disponible', rebotado: 'Cancelado' })[chqEst(s)] || 'En espera';
     const pi = (s) => Number(s.prestamoInterno) || 0, pd = (s) => Number(s.prestamoDealer) || 0;
     return [{
       nombre: 'Ventas',
@@ -2192,7 +2196,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   const decide = (s, estado) => {
     // el BDC cobra su monto fijo tal cual; el tope se aplica a los vendedores y asistentes, sobre lo que queda
     const fijo = (r) => !!r.bdc && esBdc(r.vendedorId), vend = s.reparto.filter(r => !fijo(r)), bdc = sum(s.reparto.filter(fijo), r => r.monto);
-    const tot = sum(vend, r => r.monto), tope = !vend.length ? 0 : esAux(vend[0].vendedorId) || !planOf(vend[0].vendedorId) ? tot : Math.max(0, capFor(vend[0].vendedorId, s.gananciaBruta) - bdc), k = tot > tope && tot > 0 ? tope / tot : 1;
+    const tot = sum(vend, r => r.monto), tope = !vend.length || sinFeeS(s) ? 0 : esAux(vend[0].vendedorId) || !planOf(vend[0].vendedorId) ? tot : Math.max(0, capFor(vend[0].vendedorId, s.gananciaBruta) - bdc), k = tot > tope && tot > 0 ? tope / tot : 1;
     const reparto = Object.fromEntries(s.reparto.map(r => [r.vendedorId, Math.round((Number(r.monto) || 0) * (fijo(r) ? 1 : k) * 100) / 100]));
     return db.doc('aprobaciones/' + s.id).set({ estado, reparto, por: state.uid, cuando: Date.now() })
       .catch(e => showStatus('No se pudo guardar la aprobación: ' + (e && e.message || 'error')));
@@ -2200,7 +2204,8 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
 
   // ---------- reparto en el formulario ----------
   let draft = [], capVisto = 0;
-  const brutaVal = () => Number($('sBruta').value) || 0;
+  const sinFee = () => $('sHayFee').value === 'no';
+  const brutaVal = () => sinFee() ? 0 : Number($('sBruta').value) || 0;
   const draftSum = () => sum(draft, d => d.monto);
   const activeSellers = () => sortedProfiles().filter(v => !v.baja && planOf(v.id));
   function fillAdd() {
@@ -2216,7 +2221,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   const vendDraft = () => draft.filter(d => !d.bdc && !d.asis), bdcSum = () => sum(draft.filter(d => d.bdc), d => d.monto), auxSum = () => sum(draft.filter(d => d.bdc || d.asis), d => d.monto);
   // El asistente guarda lo que se escribió (base) y cuánto se repartía entonces (pool): si ahora se reparte menos, lo suyo baja en proporción; nunca sube de lo escrito.
   const ajustaAsis = () => { const b = bdcSum(), hay = saleCap() - b; draft.forEach(d => { if (d.asis) d.monto = d.pool - b > 0 && hay < d.pool - b ? Math.round(Math.max(0, d.base * hay / (d.pool - b)) * 100) / 100 : d.base; }); };
-  const saleCap = () => { const v = vendDraft(); if (!v.length) return 0; const b = brutaVal(), c = capFor(v[0].vid, b); return b > 0 ? Math.min(c, b) : c; };
+  const saleCap = () => { const v = vendDraft(); if (!v.length || sinFee()) return 0; const b = brutaVal(), c = capFor(v[0].vid, b); return b > 0 ? Math.min(c, b) : c; };
   const repartoErr = () => {
     const t = draftSum(), cap = saleCap(), dif = Math.round((t - cap) * 100) / 100;
     if (!vendDraft().length || !dif) return '';
@@ -2234,13 +2239,13 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   function renderTope() {
     const b = brutaVal();
     $('saleFor').textContent = state.isAdmin || tarifaOf(meId()) == null ? ''
-      : `Tu tope por venta: ${money(draft.length ? saleCap() : capFor(meId(), b))}${b > 0 ? ` con un Broker Fee de ${money(b)}` : ''}`;
+      : sinFee() ? 'Sin Broker Fee: la venta cuenta, pero no reparte ganancia' : `Tu tope por venta: ${money(draft.length ? saleCap() : capFor(meId(), b))}${b > 0 ? ` con un Broker Fee de ${money(b)}` : ''}`;
   }
   function repartoResumen() {
     renderTope();
     const b = brutaVal(), t = draftSum(), r = $('rResumen'), err = repartoErr();
     r.className = err ? 'err' : '';
-    r.textContent = !vendDraft().length ? 'Añade al menos un vendedor' : err || (b > 0 ? `Repartido ${money(t)}${state.isAdmin ? ` de ${money(b)} · ganancia bruta de la compañía ${money(b - t)}` : ''}` : `Repartido ${money(t)} · falta el Broker Fee`);
+    r.textContent = !vendDraft().length ? 'Añade al menos un vendedor' : err || sinFee() && 'Sin Broker Fee · no hay ganancia que repartir' || (b > 0 ? `Repartido ${money(t)}${state.isAdmin ? ` de ${money(b)} · ganancia bruta de la compañía ${money(b - t)}` : ''}` : `Repartido ${money(t)} · falta el Broker Fee`);
     $('rRows').querySelectorAll('input').forEach(x => x.classList.toggle('invalid', !!err));
   }
   function renderReparto() {
@@ -2277,7 +2282,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     const before = draft.length;
     draft = draft.filter(d => planOf(d.vid) && profileById(d.vid));
     let changed = draft.length !== before;
-    if (!state.isAdmin && meId() && myProfile() && planOf(meId()) && !esAux(meId()) && !draft.some(d => d.vid === meId())) { draft.unshift({ vid: meId(), monto: capFor(meId(), brutaVal()) }); changed = true; }
+    if (!state.isAdmin && meId() && myProfile() && planOf(meId()) && !esAux(meId()) && !draft.some(d => d.vid === meId())) { draft.unshift({ vid: meId(), monto: sinFee() ? 0 : capFor(meId(), brutaVal()) }); changed = true; }
     if (!editing && draft.length && saleCap() !== capVisto) { equalSplit(); changed = true; }   // cambió la tarifa o el plan
     if (changed || $('rRows').childElementCount !== draft.length) renderReparto();
   }
@@ -2289,6 +2294,8 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     if (draft.length && cap !== capVisto) { equalSplit(); renderReparto(); } else repartoResumen();
     capVisto = cap;
   });
+  const feeVe = () => { $('sBrutaWrap').hidden = sinFee(); if (sinFee()) { $('sBruta').value = ''; $('sBruta').classList.remove('invalid'); } };
+  $('sHayFee').addEventListener('change', () => { feeVe(); if (sinFee()) draft.forEach(d => { d.monto = 0; if (d.asis) d.base = d.pool = 0; }); else equalSplit(); renderReparto(); if (!sinFee()) $('sBruta').focus(); });
   // hay que elegir una opción; «Sin préstamo» también cuenta como respuesta
   // Carro en camino: se guarda el día en que llega (carroLlega), contado desde hoy; sin esa fecha, el carro ya está aquí.
   const caminoTxt = (s) => { if (!s.carroLlega) return ''; const n = diffDays(s.carroLlega, today()); return 'Carro en camino · ' + (n > 1 ? `llega en ${n} días (${fmtDate(s.carroLlega)})` : n === 1 ? 'llega mañana' : n === 0 ? 'llega hoy' : `debía llegar el ${fmtDate(s.carroLlega)}`); };
@@ -2337,7 +2344,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       if (d.telefono != null && String(d.telefono).trim()) { $('sTel').value = String(d.telefono).trim().slice(0, 40); got.push('teléfono'); }
       if (d.deal != null && String(d.deal).trim()) { $('sDeal').value = String(d.deal).trim().slice(0, 60); got.push('número de negocio'); dealRevisa(); }
       const gb = Number(d.gananciaBruta);
-      if (d.gananciaBruta != null && gb > 0) { $('sBruta').value = gb; got.push('Broker Fee'); }
+      if (d.gananciaBruta != null && gb > 0) { $('sHayFee').value = 'si'; feeVe(); $('sBruta').value = gb; got.push('Broker Fee'); }
       const missing = []; let added = 0;
       for (const nm of Array.isArray(d.vendedores) ? d.vendedores.slice(0, 10) : []) {
         const v = matchSeller(nm);
@@ -2887,7 +2894,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   const fieldErr = (id, t) => { formMsg('sMsg', t, true); const f = $(id); f.classList.add('invalid'); f.focus(); f.addEventListener('input', () => f.classList.remove('invalid'), { once: true }); };
   function resetSaleForm() {
     editing = null; pdfNuevo = null; pdfQuitar = false;
-    ['sCliente', 'sTel', 'sDeal', 'sBruta', 'sPTipo', 'sPMonto', 'sStock', 'sNota', 'sCaminoDias', 'sPCobro'].forEach(id => $(id).value = ''); $('sPMontoWrap').hidden = true; $('sPCobroWrap').hidden = true; dealRevisa(); $('sCamino').value = 'no'; $('sCaminoWrap').hidden = true;
+    ['sCliente', 'sTel', 'sDeal', 'sBruta', 'sPTipo', 'sPMonto', 'sStock', 'sNota', 'sCaminoDias', 'sPCobro'].forEach(id => $(id).value = ''); $('sHayFee').value = 'si'; feeVe(); $('sPMontoWrap').hidden = true; $('sPCobroWrap').hidden = true; dealRevisa(); $('sCamino').value = 'no'; $('sCaminoWrap').hidden = true;
     $('sFecha').value = today(); $('sSubmit').textContent = 'Enviar venta'; $('sCancel').hidden = true;
     formMsg('scanMsg', '');
     draft = []; ensureDraft(); renderReparto();
@@ -2897,7 +2904,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   function startEdit(s) {
     editing = s; pdfNuevo = null; pdfQuitar = false;
     $('sFecha').value = s.fecha || today(); $('sCliente').value = s.cliente || ''; $('sTel').value = s.telefono || ''; $('sDeal').value = s.deal || '';
-    $('sBruta').value = s.gananciaBruta || ''; $('sStock').value = s.stock || ''; $('sNota').value = s.nota || '';
+    $('sHayFee').value = sinFeeS(s) ? 'no' : 'si'; feeVe(); $('sBruta').value = s.gananciaBruta || ''; $('sStock').value = s.stock || ''; $('sNota').value = s.nota || '';
     const pi = Number(s.prestamoInterno) || 0, pd = Number(s.prestamoDealer) || 0;
     $('sPTipo').value = pi > 0 ? 'interno' : pd > 0 ? 'dealer' : 'no'; $('sPMonto').value = pi || pd || ''; $('sPMontoWrap').hidden = !prestTipo(); $('sPCobro').value = pi > 0 ? limitePrest(s) : ''; cobroVe(); dealRevisa();
     $('sCamino').value = s.carroLlega ? 'si' : 'no'; $('sCaminoWrap').hidden = !s.carroLlega; $('sCaminoDias').value = s.carroLlega ? Math.max(0, diffDays(s.carroLlega, today())) : '';
@@ -2918,7 +2925,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     // todos los datos de la venta son obligatorios (menos la nota): se marcan en rojo todos los que falten
     // las ventas registradas antes de pedir el stock se pueden corregir sin ponerlo
     const sinStock = editing && !editing.stock;
-    const faltan = [['sFecha', 'la fecha'], ['sCliente', 'el nombre del cliente'], ['sTel', 'el teléfono del cliente'], ['sDeal', 'el número de deal'], ['sBruta', 'el Broker Fee'], ['sPTipo', 'si hubo préstamo'], ...(sinStock ? [] : [['sStock', 'el número de stock']])].filter(([id]) => !String($(id).value).trim());
+    const faltan = [['sFecha', 'la fecha'], ['sCliente', 'el nombre del cliente'], ['sTel', 'el teléfono del cliente'], ['sDeal', 'el número de deal'], ...(sinFee() ? [] : [['sBruta', 'el Broker Fee']]), ['sPTipo', 'si hubo préstamo'], ...(sinStock ? [] : [['sStock', 'el número de stock']])].filter(([id]) => !String($(id).value).trim());
     if (faltan.length) { [...faltan].reverse().forEach(([id]) => fieldErr(id, '')); return formMsg('sMsg', `Falta: ${faltan.map(([, t]) => t).join(', ')}.`, true); }
     const fecha = $('sFecha').value, cliente = $('sCliente').value.trim();
     if ($('sTel').value.replace(/\D/g, '').length < 10) return fieldErr('sTel', 'Escribe el teléfono completo del cliente, con sus 10 dígitos.');
@@ -2928,13 +2935,14 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     const pCobro = pTipo === 'interno' ? $('sPCobro').value : '';
     if (pTipo === 'interno' && !/^\d{4}-\d{2}-\d{2}$/.test(pCobro)) return fieldErr('sPCobro', 'Pon la fecha en que se debe cobrar el préstamo interno.');
     if (pCobro && pCobro < $('sFecha').value) return fieldErr('sPCobro', 'La fecha de cobro del préstamo no puede ser anterior a la fecha de la venta.');
-    if (!(bruta > 0)) return fieldErr('sBruta', 'Escribe el Broker Fee de la venta.');
+    if (!sinFee() && !(bruta > 0)) return fieldErr('sBruta', 'Escribe el Broker Fee de la venta.');
     if (bruta > 5000) return fieldErr('sBruta', 'El Broker Fee de una venta no puede pasar de $5,000.');
     if (!state.isAdmin && esAux(meId())) return formMsg('sMsg', `Un ${AUX[planOf(meId())]} no reporta ventas: te añade el vendedor en la suya.`, true);
     if (!vendDraft().length) return formMsg('sMsg', 'Añade al menos un vendedor a la venta.', true);
     if (!state.isAdmin && !draft.some(d => d.vid === meId())) return formMsg('sMsg', 'Debes participar en la venta que reportas.', true);
     for (const d of [...draft].reverse()) {   // primero el BDC y el asistente: si falta su monto, es lo que hay que escribir
       if (auxSum() >= saleCap() && !d.bdc && !d.asis) break;   // lo explica repartoErr
+      if (sinFee()) break;
       if (!(d.monto > 0)) return formMsg('sMsg', `Pon cuánto le toca a ${vendName(d.vid)}, o quítalo de la venta.`, true);
     }
     // una venta ya aprobada conserva su reparto si solo se corrigen otros datos (cliente, teléfono, nota…)
@@ -2945,7 +2953,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     if (enCamino && (String($('sCaminoDias').value).trim() === '' || !(caminoDias >= 0 && caminoDias <= 365))) { $('sCaminoDias').classList.add('invalid'); $('sCaminoDias').focus(); return formMsg('sMsg', 'Pon en cuántos días llega el carro (de 0 a 365).', true); }
     const reparto = draft.map(d => ({ vendedorId: d.vid, monto: d.monto, ...marca(d) }));
     // toda venta se paga con cheque: queda pendiente hasta que el administrador declare si se pagó
-    const doc = { fecha, cliente, telefono: $('sTel').value.trim(), deal: $('sDeal').value.trim(), stock: $('sStock').value.trim(), gananciaBruta: bruta, reparto, metodo: 'cheque', chequeFecha: fecha, monto: draftSum(), prestamoDealer: pTipo === 'dealer' ? pMonto : 0, prestamoInterno: pTipo === 'interno' ? pMonto : 0, prestamoCobro: pCobro || null, nota: $('sNota').value.trim(), carroLlega: enCamino ? addDays(today(), caminoDias) : null, creado: Date.now(), registradoPor: state.uid };
+    const doc = { fecha, cliente, telefono: $('sTel').value.trim(), deal: $('sDeal').value.trim(), stock: $('sStock').value.trim(), gananciaBruta: bruta, reparto, metodo: sinFee() ? 'sin_fee' : 'cheque', chequeFecha: fecha, monto: draftSum(), prestamoDealer: pTipo === 'dealer' ? pMonto : 0, prestamoInterno: pTipo === 'interno' ? pMonto : 0, prestamoCobro: pCobro || null, nota: $('sNota').value.trim(), carroLlega: enCamino ? addDays(today(), caminoDias) : null, creado: Date.now(), registradoPor: state.uid };
     const owner = state.isAdmin ? reparto[0].vendedorId : cuentaVentas();
     $('sSubmit').disabled = true; formMsg('sMsg', 'Guardando…');
     try {
@@ -2969,7 +2977,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       if (state.isAdmin) await db.doc('aprobaciones/' + ref.id).set({ estado: 'aprobada', reparto: Object.fromEntries(reparto.map(r => [r.vendedorId, r.monto])), por: state.uid, cuando: Date.now() });
       if (pdfNuevo) formMsg('sMsg', 'Subiendo el PDF…');
       const aviso = await guardarPdf(`${ventasPath(owner)}/${ref.id}`, pdfNuevo, false);
-      formMsg('sMsg', (state.isAdmin ? `Venta guardada y aprobada: ${money(draftSum())} repartidos entre ${reparto.length === 1 ? '1 vendedor' : reparto.length + (auxSum() ? ' personas' : ' vendedores')}.` : 'Venta enviada. Cuenta como ganancia cuando el administrador la apruebe.') + aviso, !!aviso);
+      formMsg('sMsg', (state.isAdmin ? doc.metodo === 'sin_fee' ? 'Venta guardada y aprobada, sin Broker Fee.' : `Venta guardada y aprobada: ${money(draftSum())} repartidos entre ${reparto.length === 1 ? '1 vendedor' : reparto.length + (auxSum() ? ' personas' : ' vendedores')}.` : doc.metodo === 'sin_fee' ? 'Venta enviada, sin Broker Fee. Se cuenta cuando el administrador la apruebe.' : 'Venta enviada. Cuenta como ganancia cuando el administrador la apruebe.') + aviso, !!aviso);
       resetSaleForm();
     } catch (err) { formMsg('sMsg', 'No se pudo guardar: ' + (err && err.message || 'error') + '. Intenta de nuevo.', true); }
     $('sSubmit').disabled = false;

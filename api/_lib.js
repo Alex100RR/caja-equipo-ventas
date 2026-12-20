@@ -177,6 +177,13 @@ export async function puedeEscribir(user, ctx, op, path, data) {
     }
     // solo al reportar: las ventas anteriores a este dato se pueden corregir sin él
     if (op === 'add' && !String(data.stock ?? '').trim()) return 'falta el número de stock';
+    // venta sin Broker Fee: va en cero y nadie cobra nada por ella
+    if (data.metodo === 'sin_fee') {
+      if (Number(data.gananciaBruta) !== 0 || !Array.isArray(data.reparto) || data.reparto.some(r => Number(r && r.monto) > 0)) return 'una venta sin Broker Fee no reparte ganancia';
+      return '';
+    }
+    if (op === 'update' && data.gananciaBruta === undefined && data.metodo === undefined) return '';
+    if (data.metodo !== undefined && data.metodo !== 'cheque') return 'ese dato de la venta no es válido';
     if (data.gananciaBruta !== undefined && !(Number(data.gananciaBruta) > 0 && Number(data.gananciaBruta) <= 5000)) return 'el Broker Fee debe estar entre $0 y $5,000';
     return '';
   }
