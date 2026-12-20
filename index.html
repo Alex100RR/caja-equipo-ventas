@@ -841,7 +841,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       <div class="ph"><span>Negocios con préstamo interno por pagar</span> <small id="prestLbl"></small></div>
       <div class="banner bad" id="prestAviso" role="alert" hidden></div>
       <div class="tbl-wrap"><table>
-        <thead><tr><th>Cliente</th><th>Teléfono</th><th>Número de deal</th><th>Fecha</th><th>Vendedores</th><th>Límite de pago</th><th class="r">Broker Fee</th><th class="r">Préstamo</th><th>Estado</th></tr></thead>
+        <thead><tr><th>Cliente</th><th>Teléfono</th><th>Número de deal</th><th>Fecha</th><th>Vendedores</th><th>Fecha de cobro</th><th class="r">Broker Fee</th><th class="r">Préstamo</th><th>Estado</th></tr></thead>
         <tbody id="tPrest"></tbody>
       </table></div>
     </div>
@@ -946,6 +946,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
           <label class="f">Broker Fee ($, máximo 5,000)<input type="number" id="sBruta" min="0" max="5000" step="0.01" inputmode="decimal" placeholder="0.00" required></label>
           <label class="f">Préstamo<select id="sPTipo" required><option value="" disabled selected>Elige una opción</option><option value="no">Sin préstamo</option><option value="dealer">Préstamo del dealer</option><option value="interno">Préstamo interno</option></select></label>
           <label class="f" id="sPMontoWrap" hidden>Monto del préstamo ($)<input type="number" id="sPMonto" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></label>
+          <label class="f" id="sPCobroWrap" hidden>¿Cuándo se debe cobrar el préstamo?<input type="date" id="sPCobro"></label>
           <label class="f">Número de stock<input type="text" id="sStock" maxlength="40" autocomplete="off" required></label>
           <label class="f">¿El carro está en camino?<select id="sCamino"><option value="no">No, ya está aquí</option><option value="si">Sí, está en camino</option></select></label>
           <label class="f" id="sCaminoWrap" hidden>¿En cuántos días llega?<input type="number" id="sCaminoDias" min="0" max="365" step="1" inputmode="numeric" placeholder="Días"></label>
@@ -1640,7 +1641,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   // el préstamo interno se paga dentro de los 30 días desde que se registró la venta; pasado ese plazo el vendedor no cobra el cheque hasta que se pague
   const PLAZO_PRESTAMO = 30;
   const regDate = (s) => Number(s.creado) > 0 ? iso(new Date(Number(s.creado))) : s.fecha;
-  const limitePrest = (s) => addDays(regDate(s), PLAZO_PRESTAMO);
+  const limitePrest = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s.prestamoCobro || '') ? s.prestamoCobro : addDays(regDate(s), PLAZO_PRESTAMO);   // la fecha de cobro que se puso en la venta; las ventas de antes, 30 días desde que se registraron
   const prestVencido = (s) => today() > limitePrest(s);
   let prestSel = null;   // null = por defecto: abierto si hay préstamos vencidos, para que el aviso se vea sin dar clic
   let prestOpen = false;
@@ -1649,11 +1650,12 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     prestOpen = hay && (prestSel === null ? venc.length > 0 && !state.isAdmin : prestSel);
     $('prestAviso').hidden = !venc.length;
     $('prestAviso').textContent = !venc.length ? '' : state.isAdmin
-      ? (uno ? `1 préstamo interno lleva más de ${PLAZO_PRESTAMO} días sin pagarse. Ese cheque no se puede cobrar` : `${venc.length} préstamos internos llevan más de ${PLAZO_PRESTAMO} días sin pagarse. Esos cheques no se pueden cobrar`) + ' hasta que el cliente pague el préstamo.'
+      ? (uno ? `A 1 préstamo interno ya se le pasó la fecha de cobro y sigue sin pagarse. Ese cheque no se puede cobrar` : `A ${venc.length} préstamos internos ya se les pasó la fecha de cobro y siguen sin pagarse. Esos cheques no se pueden cobrar`) + ' hasta que el cliente pague el préstamo.'
       : uno
-      ? `Pasaron más de ${PLAZO_PRESTAMO} días y ${venc[0].cliente || 'el cliente'} no ha pagado su préstamo interno de ${money(venc[0].prestamoInterno)}. No vas a poder cobrar ese cheque a menos que llames al cliente y pague el préstamo.`
-      : `Pasaron más de ${PLAZO_PRESTAMO} días y ${venc.length} préstamos internos siguen sin pagarse: ${venc.map(s => `${s.cliente || 'Sin nombre'} (${money(s.prestamoInterno)})`).join(', ')}. No vas a poder cobrar esos cheques a menos que llames a los clientes y paguen los préstamos.`;
-    if (venc.length) $('sPrest').append(el('span', { class: 'neg', text: uno ? `1 con más de ${PLAZO_PRESTAMO} días` : `${venc.length} con más de ${PLAZO_PRESTAMO} días` }));
+      ? `Ya pasó la fecha de cobro (${fmtDate(limitePrest(venc[0]))}) y ${venc[0].cliente || 'el cliente'} no ha pagado su préstamo interno de ${money(venc[0].prestamoInterno)}. No vas a poder cobrar ese cheque a menos que llames al cliente y pague el préstamo.`
+      : `Ya pasó la fecha de cobro y ${venc.length} préstamos internos siguen sin pagarse: ${venc.map(s => `${s.cliente || 'Sin nombre'} (${money(s.prestamoInterno)})`).join(', ')}. No vas a poder cobrar esos cheques a menos que llames a los clientes y paguen los préstamos.`;
+    if (venc.length) $('sPrest').append(el('span', { class: 'neg', text: uno ? '1 con la fecha de cobro vencida' : `${venc.length} con la fecha de cobro vencida` }));
+    else if (list.length) { const p = list[0], q = diffDays(limitePrest(p), today()); $('sPrest').append(el('span', { class: 'sub', text: `Próximo cobro: ${fmtDate(limitePrest(p))}${q === 0 ? ' (hoy)' : q === 1 ? ' (mañana)' : ` (en ${q} días)`} · ${p.cliente || 'Sin nombre'}` })); }
     tarjetaLista('prest', hay, prestOpen);
     $('prestLbl').textContent = `${list.length} ${list.length === 1 ? 'negocio' : 'negocios'} · ${money(sum(list, s => Number(s.prestamoInterno)))}`;
     $('tPrest').replaceChildren(...!list.length ? [emptyRow(9, 'No hay préstamos internos por pagar', 'Todos los clientes ya pagaron el suyo.')] : list.map(s => {
@@ -1795,7 +1797,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     }
     $('figPrest').hidden = false;
     // lo que se prestó para hacer los negocios y aún no se ha pagado. Es una deuda: no depende del periodo elegido
-    const deben = allSales().filter(s => involves(s) && debePrestamo(s) && estadoDe(s) !== 'rechazada' && !cancelada(s)).sort((a, b) => regDate(a).localeCompare(regDate(b)));   // primero los más antiguos
+    const deben = allSales().filter(s => involves(s) && debePrestamo(s) && estadoDe(s) !== 'rechazada' && !cancelada(s)).sort((a, b) => limitePrest(a).localeCompare(limitePrest(b)) || regDate(a).localeCompare(regDate(b)));   // primero los que se cobran antes
     if (state.isAdmin) {
       // préstamos internos de las ventas del periodo (no cuentan las rechazadas ni las canceladas)
       const conP = allSales().filter(s => involves(s) && inRange(s, range) && Number(s.prestamoInterno) > 0 && estadoDe(s) !== 'rechazada' && !cancelada(s));
@@ -1969,7 +1971,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       grupo('Préstamo', pi || pd ? [
         pd ? dato('Del dealer', money(pd)) : null, pi && !s.oculta ? dato('Interno', money(pi)) : null,
         pi ? dato('Estado del interno', c.prestamoSaldado ? pill('', 'Pagado') : pill(prestVencido(s) ? 'bad' : 'warn', 'Por pagar')) : null,
-        pi && !c.prestamoSaldado ? dato('Plazo para pagarlo', 'hasta el ' + fmtDate(limitePrest(s))) : null] : s.oculta ? [] : [dato('Tipo', 'Sin préstamo')]),
+        pi && !c.prestamoSaldado ? dato('Fecha de cobro del préstamo', fmtDate(limitePrest(s))) : null] : s.oculta ? [] : [dato('Tipo', 'Sin préstamo')]),
       estadoDe(s) === 'rechazada' ? null : grupo('Cheque', [
         dato('Estado', e === 'cobrado' ? pill('', 'Disponible') : e === 'rebotado' ? pill('bad', 'Cancelado') : pill('warn', 'En espera')),
         dato('Número de cheque', numCheque(s)), numCheque(s) && s.chequeMonto ? dato('Monto del cheque', money(s.chequeMonto)) : null, e !== 'pendiente' && chqCuando(s) ? dato(numCheque(s) && s.chequeRecibido ? 'Recibido el' : 'Declarado el', fmtDate(chqCuando(s))) : null]),
@@ -2122,9 +2124,9 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     const pi = (s) => Number(s.prestamoInterno) || 0, pd = (s) => Number(s.prestamoDealer) || 0;
     return [{
       nombre: 'Ventas',
-      cols: [['Fecha de la venta', 17, 'f'], ['Cliente', 26, 't'], ['Teléfono', 16, 't'], ['Número de deal', 16, 't'], ['Número de stock', 16, 't'], ['Carro en camino', 16, 't'], ['Llegada del carro', 17, 'f'], ['Broker Fee', 13, 'm'], ['Vendedores', 28, 't'], ['Reparto', 42, 't'], ['Ganancia vendedores', 20, 'm'], ['Ganancia compañía', 19, 'm'], ['Préstamo del dealer', 19, 'm'], ['Préstamo interno', 17, 'm'], ['Préstamo interno pagado', 24, 't'], ['Estado de la venta', 18, 't'], ['Cheque', 14, 't'], ['Número de cheque', 18, 't'], ['Cheque recibido o declarado', 27, 'f'], ['Monto del cheque', 17, 'm'], ['Broker Fee antes del cheque', 27, 'm'], ['PDF', 28, 't'], ['Nota', 36, 't'], ['Registrada el', 14, 'f'], ['Registrada por', 20, 't']],
+      cols: [['Fecha de la venta', 17, 'f'], ['Cliente', 26, 't'], ['Teléfono', 16, 't'], ['Número de deal', 16, 't'], ['Número de stock', 16, 't'], ['Carro en camino', 16, 't'], ['Llegada del carro', 17, 'f'], ['Broker Fee', 13, 'm'], ['Vendedores', 28, 't'], ['Reparto', 42, 't'], ['Ganancia vendedores', 20, 'm'], ['Ganancia compañía', 19, 'm'], ['Préstamo del dealer', 19, 'm'], ['Préstamo interno', 17, 'm'], ['Cobro del préstamo', 19, 'f'], ['Préstamo interno pagado', 24, 't'], ['Estado de la venta', 18, 't'], ['Cheque', 14, 't'], ['Número de cheque', 18, 't'], ['Cheque recibido o declarado', 27, 'f'], ['Monto del cheque', 17, 'm'], ['Broker Fee antes del cheque', 27, 'm'], ['PDF', 28, 't'], ['Nota', 36, 't'], ['Registrada el', 14, 'f'], ['Registrada por', 20, 't']],
       filas: lista.map(s => [s.fecha, s.cliente, s.telefono, s.deal, s.stock, s.carroLlega ? 'Sí' : 'No', s.carroLlega || '', s.gananciaBruta || '', s.reparto.map(nombreParte).join(', '), cuenta(s) ? s.reparto.map(r => `${nombreParte(r)}: ${money(shareOf(s, r.vendedorId))}`).join('; ') : '',
-        cuenta(s) ? sum(s.reparto, r => shareOf(s, r.vendedorId)) : '', cuenta(s) && s.gananciaBruta ? brutaCia(s) : '', pd(s) || '', pi(s) || '', pi(s) ? ((state.chq[s.id] || {}).prestamoSaldado ? 'Sí' : 'No') : '',
+        cuenta(s) ? sum(s.reparto, r => shareOf(s, r.vendedorId)) : '', cuenta(s) && s.gananciaBruta ? brutaCia(s) : '', pd(s) || '', pi(s) || '', pi(s) ? limitePrest(s) : '', pi(s) ? ((state.chq[s.id] || {}).prestamoSaldado ? 'Sí' : 'No') : '',
         estado(s), cheque(s), numCheque(s), chqEst(s) === 'pendiente' ? '' : chqCuando(s), numCheque(s) ? s.chequeMonto || '' : '', s.antesCheque ? s.antesCheque.bruta : '', s.pdf ? s.pdf.n || 'Sí' : '', s.nota, regDate(s), quien(s.registradoPor)])
     }, {
       nombre: 'Reparto por vendedor',
@@ -2134,12 +2136,12 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   }
   // los cheques en espera, del más antiguo al más nuevo; un vendedor solo lleva los de sus ventas
   function hojaPendientes() {
-    const sinVer = soyBdc() ? ['Broker Fee', 'Préstamo interno'] : [];
+    const sinVer = soyBdc() ? ['Broker Fee', 'Préstamo interno', 'Cobro del préstamo'] : [];
     const t = today(), lista = allSales().filter(s => isPend(s) && involves(s)).sort((a, b) => a.fecha.localeCompare(b.fecha) || (Number(a.creado) || 0) - (Number(b.creado) || 0));
     const hoja = {
       nombre: 'Cheques pendientes',
-      cols: [['Número de negocio', 19, 't'], ['Fecha de la venta', 17, 'f'], ['Número de stock', 17, 't'], ['Carro en camino', 16, 't'], ['Llegada del carro', 17, 'f'], ['Días en espera', 15, 'n'], ['Cliente', 26, 't'], ['Teléfono', 16, 't'], ['Vendedores', 28, 't'], ['Broker Fee', 13, 'm'], ['Monto', 13, 'm'], ['Préstamo interno', 17, 'm'], ['Estado', 16, 't'], ['Nota', 36, 't']],
-      filas: lista.map(s => [s.deal, s.fecha, s.stock, s.carroLlega ? 'Sí' : 'No', s.carroLlega || '', Math.max(0, diffDays(t, s.fecha)), s.cliente, s.telefono, s.reparto.map(r => vendName(r.vendedorId)).join(', '), s.gananciaBruta || '', s.monto, Number(s.prestamoInterno) || '', okSale(s) ? 'Cheque en espera' : 'Por aprobar', s.nota])
+      cols: [['Número de negocio', 19, 't'], ['Fecha de la venta', 17, 'f'], ['Número de stock', 17, 't'], ['Carro en camino', 16, 't'], ['Llegada del carro', 17, 'f'], ['Días en espera', 15, 'n'], ['Cliente', 26, 't'], ['Teléfono', 16, 't'], ['Vendedores', 28, 't'], ['Broker Fee', 13, 'm'], ['Monto', 13, 'm'], ['Préstamo interno', 17, 'm'], ['Cobro del préstamo', 19, 'f'], ['Estado', 16, 't'], ['Nota', 36, 't']],
+      filas: lista.map(s => [s.deal, s.fecha, s.stock, s.carroLlega ? 'Sí' : 'No', s.carroLlega || '', Math.max(0, diffDays(t, s.fecha)), s.cliente, s.telefono, s.reparto.map(r => vendName(r.vendedorId)).join(', '), s.gananciaBruta || '', s.monto, Number(s.prestamoInterno) || '', Number(s.prestamoInterno) > 0 ? limitePrest(s) : '', okSale(s) ? 'Cheque en espera' : 'Por aprobar', s.nota])
     };
     const van = hoja.cols.map(c => !sinVer.includes(c[0]));
     return [{ ...hoja, cols: hoja.cols.filter((_, i) => van[i]), filas: hoja.filas.map(f => f.filter((_, i) => van[i])) }];
@@ -2288,7 +2290,8 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   const caminoTxt = (s) => { if (!s.carroLlega) return ''; const n = diffDays(s.carroLlega, today()); return 'Carro en camino · ' + (n > 1 ? `llega en ${n} días (${fmtDate(s.carroLlega)})` : n === 1 ? 'llega mañana' : n === 0 ? 'llega hoy' : `debía llegar el ${fmtDate(s.carroLlega)}`); };
   $('sCamino').addEventListener('change', () => { const si = $('sCamino').value === 'si'; $('sCaminoWrap').hidden = !si; if (si) $('sCaminoDias').focus(); });
   const prestTipo = () => { const v = $('sPTipo').value; return v === 'no' ? '' : v; };
-  $('sPTipo').addEventListener('change', () => { $('sPMontoWrap').hidden = !prestTipo(); if (prestTipo()) $('sPMonto').focus(); });
+  const cobroVe = () => { const int = prestTipo() === 'interno'; $('sPCobroWrap').hidden = !int; if (int && !$('sPCobro').value) $('sPCobro').value = addDays(today(), PLAZO_PRESTAMO); };
+  $('sPTipo').addEventListener('change', () => { $('sPMontoWrap').hidden = !prestTipo(); cobroVe(); if (prestTipo()) $('sPMonto').focus(); });
 
   // ---------- escanear documento ----------
   let sample = null;
@@ -2854,7 +2857,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   const fieldErr = (id, t) => { formMsg('sMsg', t, true); const f = $(id); f.classList.add('invalid'); f.focus(); f.addEventListener('input', () => f.classList.remove('invalid'), { once: true }); };
   function resetSaleForm() {
     editing = null; pdfNuevo = null; pdfQuitar = false;
-    ['sCliente', 'sTel', 'sDeal', 'sBruta', 'sPTipo', 'sPMonto', 'sStock', 'sNota', 'sCaminoDias'].forEach(id => $(id).value = ''); $('sPMontoWrap').hidden = true; $('sCamino').value = 'no'; $('sCaminoWrap').hidden = true;
+    ['sCliente', 'sTel', 'sDeal', 'sBruta', 'sPTipo', 'sPMonto', 'sStock', 'sNota', 'sCaminoDias', 'sPCobro'].forEach(id => $(id).value = ''); $('sPMontoWrap').hidden = true; $('sPCobroWrap').hidden = true; $('sCamino').value = 'no'; $('sCaminoWrap').hidden = true;
     $('sFecha').value = today(); $('sSubmit').textContent = 'Enviar venta'; $('sCancel').hidden = true;
     formMsg('scanMsg', '');
     draft = []; ensureDraft(); renderReparto();
@@ -2866,7 +2869,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     $('sFecha').value = s.fecha || today(); $('sCliente').value = s.cliente || ''; $('sTel').value = s.telefono || ''; $('sDeal').value = s.deal || '';
     $('sBruta').value = s.gananciaBruta || ''; $('sStock').value = s.stock || ''; $('sNota').value = s.nota || '';
     const pi = Number(s.prestamoInterno) || 0, pd = Number(s.prestamoDealer) || 0;
-    $('sPTipo').value = pi > 0 ? 'interno' : pd > 0 ? 'dealer' : 'no'; $('sPMonto').value = pi || pd || ''; $('sPMontoWrap').hidden = !prestTipo();
+    $('sPTipo').value = pi > 0 ? 'interno' : pd > 0 ? 'dealer' : 'no'; $('sPMonto').value = pi || pd || ''; $('sPMontoWrap').hidden = !prestTipo(); $('sPCobro').value = pi > 0 ? limitePrest(s) : ''; cobroVe();
     $('sCamino').value = s.carroLlega ? 'si' : 'no'; $('sCaminoWrap').hidden = !s.carroLlega; $('sCaminoDias').value = s.carroLlega ? Math.max(0, diffDays(s.carroLlega, today())) : '';
     draft = s.reparto.map(r => ({ vid: r.vendedorId, monto: Number(r.monto) || 0, ...marca(r) }));
     draft.forEach(d => { if (d.asis) { d.base = d.monto; d.pool = draftSum(); } });
@@ -2892,6 +2895,9 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     const bruta = brutaVal();
     const pTipo = prestTipo(), pMonto = pTipo ? Math.max(0, Number($('sPMonto').value) || 0) : 0;
     if (pTipo && !pMonto) return fieldErr('sPMonto', 'Escribe el monto del préstamo o elige «Sin préstamo».');
+    const pCobro = pTipo === 'interno' ? $('sPCobro').value : '';
+    if (pTipo === 'interno' && !/^\d{4}-\d{2}-\d{2}$/.test(pCobro)) return fieldErr('sPCobro', 'Pon la fecha en que se debe cobrar el préstamo interno.');
+    if (pCobro && pCobro < $('sFecha').value) return fieldErr('sPCobro', 'La fecha de cobro del préstamo no puede ser anterior a la fecha de la venta.');
     if (!(bruta > 0)) return fieldErr('sBruta', 'Escribe el Broker Fee de la venta.');
     if (bruta > 5000) return fieldErr('sBruta', 'El Broker Fee de una venta no puede pasar de $5,000.');
     if (!state.isAdmin && esAux(meId())) return formMsg('sMsg', `Un ${AUX[planOf(meId())]} no reporta ventas: te añade el vendedor en la suya.`, true);
@@ -2909,7 +2915,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     if (enCamino && (String($('sCaminoDias').value).trim() === '' || !(caminoDias >= 0 && caminoDias <= 365))) { $('sCaminoDias').classList.add('invalid'); $('sCaminoDias').focus(); return formMsg('sMsg', 'Pon en cuántos días llega el carro (de 0 a 365).', true); }
     const reparto = draft.map(d => ({ vendedorId: d.vid, monto: d.monto, ...marca(d) }));
     // toda venta se paga con cheque: queda pendiente hasta que el administrador declare si se pagó
-    const doc = { fecha, cliente, telefono: $('sTel').value.trim(), deal: $('sDeal').value.trim(), stock: $('sStock').value.trim(), gananciaBruta: bruta, reparto, metodo: 'cheque', chequeFecha: fecha, monto: draftSum(), prestamoDealer: pTipo === 'dealer' ? pMonto : 0, prestamoInterno: pTipo === 'interno' ? pMonto : 0, nota: $('sNota').value.trim(), carroLlega: enCamino ? addDays(today(), caminoDias) : null, creado: Date.now(), registradoPor: state.uid };
+    const doc = { fecha, cliente, telefono: $('sTel').value.trim(), deal: $('sDeal').value.trim(), stock: $('sStock').value.trim(), gananciaBruta: bruta, reparto, metodo: 'cheque', chequeFecha: fecha, monto: draftSum(), prestamoDealer: pTipo === 'dealer' ? pMonto : 0, prestamoInterno: pTipo === 'interno' ? pMonto : 0, prestamoCobro: pCobro || null, nota: $('sNota').value.trim(), carroLlega: enCamino ? addDays(today(), caminoDias) : null, creado: Date.now(), registradoPor: state.uid };
     const owner = state.isAdmin ? reparto[0].vendedorId : cuentaVentas();
     $('sSubmit').disabled = true; formMsg('sMsg', 'Guardando…');
     try {
