@@ -1,4 +1,4 @@
-// Las ventas que cuentan, con las mismas reglas de la página: aprobadas, no canceladas ni borradas. Cada venta es del primer vendedor de su reparto.
+// Las ventas que cuentan, con las mismas reglas de la página: aprobadas, no canceladas, borradas ni declaradas negocio caído. Cada venta es del primer vendedor de su reparto.
 export const DESDE = '2026-12-01';   // la publicidad cuenta desde este día, para la compañía y para todos los vendedores
 export const num = (v) => Number(v) || 0;
 export const esDia = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
@@ -24,7 +24,7 @@ export function ventasBuenas(de) {
   const aprob = conLotes(de.aprobaciones || []), chq = conLotes(de.cheques || []), out = [];
   for (const { id: p } of de.vendedores || []) for (const s of Object.values(conLotes(de[`vendedores/${p}/ventas`] || []))) {
     const a = aprob[s.id] || {};
-    if (s.borrada || !esDia(s.fecha) || a.estado !== 'aprobada' || (chq[s.id] || {}).estado === 'rebotado') continue;
+    if (s.borrada || s.caida || !esDia(s.fecha) || a.estado !== 'aprobada' || (chq[s.id] || {}).estado === 'rebotado') continue;
     const reparto = Array.isArray(s.reparto) ? s.reparto.filter(r => r && typeof r.vendedorId === 'string').slice(0, 20) : [{ vendedorId: p }];
     if (reparto.length) out.push({ fecha: s.fecha, bruta: num(s.gananciaBruta), partes: reparto.map(r => [r.vendedorId, num(a.reparto ? a.reparto[r.vendedorId] : a.ganancia)]) });
   }

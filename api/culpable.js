@@ -36,7 +36,7 @@ export function buscar(rows, q) {
     const reparto = Array.isArray(s.reparto) ? s.reparto.filter(r => r && typeof r.vendedorId === 'string').slice(0, 20) : [{ vendedorId: p }];
     const a = (aprob[s.id] || {}).estado || 'pendiente';
     out.push({ id: s.id, fecha: s.fecha, cliente: String(s.cliente || ''), deal: String(s.deal || ''), stock: String(s.stock || ''),
-      estado: c === 'rebotado' ? 'cancelada' : a, quien: reparto.map(r => nombre[r.vendedorId] || 'Sin nombre'), llega: esDia(s.carroLlega) ? s.carroLlega : '' });
+      estado: s.caida ? 'caida' : c === 'rebotado' ? 'cancelada' : a, quien: reparto.map(r => nombre[r.vendedorId] || 'Sin nombre'), llega: esDia(s.carroLlega) ? s.carroLlega : '' });
   }
   out.sort((x, y) => y.fecha.localeCompare(x.fecha) || x.cliente.localeCompare(y.cliente));
   return out;

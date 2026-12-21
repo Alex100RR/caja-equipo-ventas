@@ -988,6 +988,14 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
         <tbody id="tVentas"></tbody>
       </table></div>
     </div>
+
+    <div class="panel" id="caidosPanel">
+      <div class="ph">Negocios caídos <small id="caidosLbl"></small></div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Fecha de la venta</th><th>Cliente</th><th>Vendedores</th><th class="r">Broker Fee</th><th>Declarado caído</th><th></th></tr></thead>
+        <tbody id="tCaidos"></tbody>
+      </table></div>
+    </div>
   </section>
 
   <!-- CHEQUES -->
@@ -1173,7 +1181,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   // ---------- estado ----------
   const state = {
     uid: null, isAdmin: false, profiles: [], cargos: {}, planes: {}, tarifas: { ...DEFAULT_TARIFAS },
-    ventasPorVend: {}, aprob: {}, chq: {}, pagos: [], fb: {}, fbApi: [], fbE: null, vend: '', period: 'hoy', periodL: 'todo', rango: ['', ''], tab: 'resumen', ready: false,
+    ventasPorVend: {}, caidas: {}, aprob: {}, chq: {}, pagos: [], fb: {}, fbApi: [], fbE: null, vend: '', period: 'hoy', periodL: 'todo', rango: ['', ''], tab: 'resumen', ready: false,
     entered: false, realAdmin: false, espect: false, realEspect: false, verComo: '', loaded: false, slow: false, loginBlock: '', loginTry: '', meName: ''
   };
   let db = null, user = null;
@@ -1290,7 +1298,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     syncToolbar();
     renderVendSelects();
     renderResumen();
-    renderVentas();
+    renderVentas(); renderCaidos();
     renderCheques();
     renderEquipo();
     renderPerfil();
@@ -1948,6 +1956,48 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     return b;
   }
 
+  // ---------- borrar una venta o declararla negocio caído ----------
+  const borraVenta = async (s) => {
+    // una venta que viene de un lote del historial no tiene documento propio: se marca como borrada
+    if (s.soloLote || s.enLote) await db.doc(`${ventasPath(s.owner)}/${s.id}`).set({ borrada: true });
+    else await db.doc(`${ventasPath(s.owner)}/${s.id}`).delete();
+    if (state.isAdmin && state.aprob[s.id] && !state.aprob[s.id].soloLote) await db.doc('aprobaciones/' + s.id).delete();
+    if (state.isAdmin && state.chq[s.id] && !state.chq[s.id].soloLote) await db.doc('cheques/' + s.id).delete();
+  };
+  // «Borrar» pregunta qué hacer: declararla negocio caído (se guarda en su lista y deja de contar) o borrarla del todo
+  function borraOCae(s) {
+    const caja = el('span', { style: 'display:contents' }); let t;
+    const hace = (fn, que) => { clearTimeout(t); caja.querySelectorAll('button').forEach(b => { b.disabled = true; }); fn().catch(err => { base(); showStatus(`No se pudo ${que}: ` + (err && err.message || 'error')); }); };
+    const base = () => { clearTimeout(t); caja.replaceChildren(el('button', { class: 'btn danger small', type: 'button', text: 'Borrar', onclick: abre })); };
+    const abre = () => {
+      caja.replaceChildren(
+        s.soloLote || s.enLote ? '' : el('button', { class: 'btn small', type: 'button', text: 'Negocio caído', onclick: () => hace(() => db.doc(`${ventasPath(s.owner)}/${s.id}`).update({ caida: Date.now(), caidaPor: state.uid }), 'declarar el negocio caído') }),
+        el('button', { class: 'btn danger small armed', type: 'button', text: 'Borrar la venta', onclick: () => hace(() => borraVenta(s), 'borrar') }),
+        el('button', { class: 'btn ghost small', type: 'button', text: 'Cancelar', onclick: base }));
+      t = setTimeout(base, 10000);
+    };
+    base(); return caja;
+  }
+  const allCaidas = () => soyBdc() ? [] : Object.values(state.caidas).flat();
+  function renderCaidos() {
+    const l = allCaidas().sort((a, b) => (Number(b.caida) || 0) - (Number(a.caida) || 0));
+    $('caidosPanel').hidden = soyBdc();
+    $('caidosLbl').textContent = l.length ? `${l.length} ${l.length === 1 ? 'negocio' : 'negocios'} · no cuentan en las ganancias ni en los rankings` : '';
+    $('tCaidos').replaceChildren(...(l.length ? l.map(s => {
+      const puede = edita() || (esMia(s) && estadoDe(s) !== 'aprobada'), ref = db.doc(`${ventasPath(s.owner)}/${s.id}`);
+      return el('tr', {}, [
+        el('td', { text: fmtDate(s.fecha) }),
+        el('td', {}, [s.cliente || 'Sin nombre', el('span', { class: 'sub', text: [s.deal && 'Deal ' + s.deal, s.stock && 'Stock ' + s.stock].filter(Boolean).join(' · ') })]),
+        el('td', { text: s.reparto.map(r => vendName(r.vendedorId)).join(', ') }),
+        el('td', { class: 'r', text: s.gananciaBruta ? money(s.gananciaBruta) : sinFeeS(s) ? 'No hubo' : '—' }),
+        el('td', {}, [new Date(Number(s.caida)).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' }), quien(s.caidaPor) ? el('span', { class: 'sub', text: 'por ' + quien(s.caidaPor) }) : null]),
+        el('td', {}, puede ? el('div', { class: 'row-actions' }, [
+          el('button', { class: 'btn ghost small', type: 'button', text: 'Restaurar', onclick: (e) => { e.target.disabled = true; ref.update({ caida: null, caidaPor: null }).catch(err => { e.target.disabled = false; showStatus('No se pudo restaurar: ' + (err && err.message || 'error')); }); } }),
+          armedDelete('Borrar', () => borraVenta(s))]) : '')
+      ]);
+    }) : [emptyRow(6, 'No hay negocios caídos', 'Al tocar «Borrar» en una venta puedes declararla como negocio caído: deja de contar y queda guardada aquí.')]));
+  }
+
   // ---------- ficha de una venta: ventana con toda su información y su PDF ----------
   const quien = (id) => { const p = id && state.profiles.find(p => p.cuenta === id) || id && profileById(id); return p ? p.nombre || '' : ''; };
   let fichaId = null;
@@ -2057,13 +2107,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
           edita() && waiting(s) ? el('button', { class: 'btn danger small', type: 'button', text: 'Rechazar', onclick: () => decide(s, 'rechazada') }) : null,
           edita() && s.carroLlega ? el('button', { class: 'btn ghost small', type: 'button', text: 'El carro llegó', onclick: () => ponNumero(s, { carroLlega: null }).catch(e => showStatus('No se pudo guardar: ' + (e && e.message || 'error'))) }) : null,
           edita() || (esMia(s) && !okSale(s)) ? el('button', { class: 'btn ghost small', type: 'button', text: 'Editar', onclick: () => startEdit(s) }) : null,
-          edita() || (esMia(s) && !okSale(s)) ? armedDelete('Borrar', async () => {
-            // una venta que viene de un lote del historial no tiene documento propio: se marca como borrada
-            if (s.soloLote || s.enLote) await db.doc(`${ventasPath(s.owner)}/${s.id}`).set({ borrada: true });
-            else await db.doc(`${ventasPath(s.owner)}/${s.id}`).delete();
-            if (state.isAdmin && state.aprob[s.id] && !state.aprob[s.id].soloLote) await db.doc('aprobaciones/' + s.id).delete();
-            if (state.isAdmin && state.chq[s.id] && !state.chq[s.id].soloLote) await db.doc('cheques/' + s.id).delete();
-          }) : null
+          edita() || (esMia(s) && !okSale(s)) ? borraOCae(s) : null
         ]))
       ]);
     }), lv.more].filter(Boolean) : [q ? emptyRow(7, 'Ninguna venta coincide', 'Revisa el nombre del cliente, el teléfono, el deal, el stock o el número de cheque.' + (state.periodL === 'todo' ? '' : ' También puedes elegir «Todo» arriba para buscar en todas las fechas.')) : state.periodL !== 'todo' ? emptyRow(7, 'No hay ventas en estas fechas', 'Elige otro periodo arriba, o «Todo» para verlas todas.') : emptyRow(7, 'Aún no hay ventas reportadas', 'Escanea el documento o llena el formulario de arriba para reportar la primera.')]));
@@ -2745,8 +2789,8 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   const dealYa = { t: 0, q: '', n: 0 };
   const dealKey = (v) => String(v == null ? '' : v).trim().toLowerCase();
   function dealPinta(lista) {
-    const box = $('sDealYa'); box.hidden = !lista.length; dealYa.n = lista.filter(v => v.estado !== 'rechazada').length;
-    const est = { aprobada: 'aprobada', pendiente: 'por aprobar', rechazada: 'rechazada', cancelada: 'cancelada' };
+    const box = $('sDealYa'); box.hidden = !lista.length; dealYa.n = lista.filter(v => v.estado !== 'rechazada' && v.estado !== 'caida').length;
+    const est = { aprobada: 'aprobada', pendiente: 'por aprobar', rechazada: 'rechazada', cancelada: 'cancelada', caida: 'negocio caído' };
     box.replaceChildren(...lista.slice(0, 3).flatMap(v => {
       const mia = allSales().find(s => s.id === v.id);
       return [el('span', {}, ['Este número de deal ya está en el sistema: ', el('strong', { text: v.cliente || 'Sin nombre' }), ` · ${fmtDate(v.fecha)} · ${v.quien.join(', ') || 'Sin nombre'} · ${est[v.estado] || v.estado}.`, mia ? '' : ' No es una venta tuya: pídele al administrador que la revise.']),
@@ -2756,8 +2800,8 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   function dealRevisa() {
     const k = dealKey($('sDeal').value), otra = (id) => !(editing && editing.id === id); clearTimeout(dealYa.t); dealYa.q = k;
     if (!k) return dealPinta([]);
-    const local = allSales().filter(s => !s.borrada && dealKey(s.deal) === k && otra(s.id))
-      .map(s => ({ id: s.id, fecha: s.fecha, cliente: s.cliente || '', estado: cancelada(s) ? 'cancelada' : estadoDe(s), quien: s.reparto.map(r => vendName(r.vendedorId)) }));
+    const local = [...allSales(), ...allCaidas()].filter(s => !s.borrada && dealKey(s.deal) === k && otra(s.id))
+      .map(s => ({ id: s.id, fecha: s.fecha, cliente: s.cliente || '', estado: s.caida ? 'caida' : cancelada(s) ? 'cancelada' : estadoDe(s), quien: s.reparto.map(r => vendName(r.vendedorId)) }));
     dealPinta(local);
     if (local.length || k.length < 2 || !(state.nube && !state.realAdmin && !state.espect)) return;
     dealYa.t = setTimeout(() => fetch('/api/culpable', { method: 'POST', headers: { 'content-type': 'application/json', 'x-caja': '1', accept: 'application/json' }, body: JSON.stringify({ q: k }) })
@@ -2769,8 +2813,8 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   // Cualquiera busca una venta de todo el equipo y ve de quién es. Quien no recibe las ventas de los demás le pregunta al servidor
   // (api/culpable.js), que solo devuelve lo necesario para reconocer la venta: ni dinero, ni teléfono, ni notas.
   const culpa = { q: '', lista: null, total: 0, cargando: false, error: '', t: 0 };
-  const culpaLocal = (q) => allSales().filter(s => !s.borrada).filter(saleMatcher(q)).sort((a, b) => b.fecha.localeCompare(a.fecha) || (a.cliente || '').localeCompare(b.cliente || ''))
-    .map(s => ({ id: s.id, fecha: s.fecha, cliente: s.cliente || '', deal: s.deal || '', stock: s.stock || '', estado: cancelada(s) ? 'cancelada' : estadoDe(s), quien: s.reparto.map(r => vendName(r.vendedorId)), llega: s.carroLlega || '' }));
+  const culpaLocal = (q) => [...allSales(), ...allCaidas()].filter(s => !s.borrada).filter(saleMatcher(q)).sort((a, b) => b.fecha.localeCompare(a.fecha) || (a.cliente || '').localeCompare(b.cliente || ''))
+    .map(s => ({ id: s.id, fecha: s.fecha, cliente: s.cliente || '', deal: s.deal || '', stock: s.stock || '', estado: s.caida ? 'caida' : cancelada(s) ? 'cancelada' : estadoDe(s), quien: s.reparto.map(r => vendName(r.vendedorId)), llega: s.carroLlega || '' }));
   function culpaBusca() {
     const q = $('culpaQ').value.trim(); culpa.q = q; clearTimeout(culpa.t); culpa.error = '';
     if (fold(q).replace(/\s/g, '').length < 2) { culpa.lista = null; culpa.cargando = false; return renderCulpa(); }
@@ -2790,7 +2834,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     $('culpaInfo').textContent = culpa.error || (culpa.cargando ? 'Interrogando a los sospechosos…' : !l ? (culpa.q ? 'Escribe al menos dos letras o números.' : '')
       : !l.length ? 'Nadie confiesa: ninguna venta coincide con esa pista.'
       : (culpa.total === 1 ? 'Caso resuelto: 1 venta coincide.' : `${culpa.total} ventas coinciden.`) + (culpa.total > l.length ? ` Se muestran las ${l.length} más recientes; da otra pista para afinar.` : ''));
-    const pill = { aprobada: ['ok', 'Aprobada'], pendiente: ['warn', 'Por aprobar'], rechazada: ['bad', 'Rechazada'], cancelada: ['bad', 'Cancelada'] };
+    const pill = { aprobada: ['ok', 'Aprobada'], pendiente: ['warn', 'Por aprobar'], rechazada: ['bad', 'Rechazada'], cancelada: ['bad', 'Cancelada'], caida: ['bad', 'Negocio caído'] };
     const mias = hay ? new Map(allSales().map(s => [s.id, s])) : null;
     $('culpaList').replaceChildren(...(!hay ? [] : l.map((v, i) => {
       const p = pill[v.estado] || ['mute', v.estado], mia = mias.get(v.id), quien = v.quien.length ? v.quien : ['Sin nombre'];
@@ -3157,7 +3201,9 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   };
   const validSale = (s) => typeof s.fecha === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.fecha);
 
-  const toSales = (vid, docs) => Object.values(conLotes(docs)).filter(s => !s.borrada).filter(validSale).map(s => ({
+  // un negocio caído (caida = cuándo se declaró) no cuenta en nada: se aparta en state.caidas y solo sale en su lista
+  const toSales = (vid, docs) => { const l = toSales0(vid, docs); state.caidas[vid] = l.filter(s => s.caida); return l.filter(s => !s.caida); };
+  const toSales0 = (vid, docs) => Object.values(conLotes(docs)).filter(s => !s.borrada).filter(validSale).map(s => ({
     ...s, owner: vid, monto: Number(s.monto) || 0, gananciaBruta: Number(s.gananciaBruta) || 0,
     reparto: Array.isArray(s.reparto)
       ? s.reparto.filter(r => r && typeof r.vendedorId === 'string').slice(0, 20).map(r => ({ vendedorId: r.vendedorId, monto: Number(r.monto) || 0, ...marca(r) }))
@@ -3171,7 +3217,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     }, (e) => showStatus('Error al leer ventas: ' + (e && e.message || 'desconocido')));
   }
   function unwatchMissing(ids) {
-    for (const vid of Object.keys(subs)) if (!ids.includes(vid)) { subs[vid](); delete subs[vid]; delete state.ventasPorVend[vid]; }
+    for (const vid of Object.keys(subs)) if (!ids.includes(vid)) { subs[vid](); delete subs[vid]; delete state.ventasPorVend[vid]; delete state.caidas[vid]; }
   }
 
   // ---------- nube: base de datos propia (Vercel + Neon) y entrada con Google ----------
