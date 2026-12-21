@@ -2185,8 +2185,14 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       nombre: 'Reparto por vendedor',
       cols: [['Fecha de la venta', 17, 'f'], ['Vendedor', 24, 't'], ['Ganancia', 13, 'm'], ['Cliente', 26, 't'], ['Número de deal', 16, 't'], ['Número de stock', 16, 't'], ['Carro en camino', 16, 't'], ['Llegada del carro', 17, 'f'], ['Broker Fee de la venta', 22, 'm'], ['Estado de la venta', 18, 't'], ['Cheque', 14, 't']],
       filas: lista.flatMap(s => s.reparto.map(r => [s.fecha, nombreParte(r), cuenta(s) ? shareOf(s, r.vendedorId) : '', s.cliente, s.deal, s.stock, s.carroLlega ? 'Sí' : 'No', s.carroLlega || '', s.gananciaBruta || '', estado(s), cheque(s)]))
+    }, {
+      // todos los negocios caídos, sin importar las fechas ni lo que se esté buscando
+      nombre: 'Negocios caídos',
+      cols: [['Fecha de la venta', 17, 'f'], ['Cliente', 26, 't'], ['Teléfono', 16, 't'], ['Número de deal', 16, 't'], ['Número de stock', 16, 't'], ['Vendedores', 28, 't'], ['Broker Fee', 13, 'm'], ['Declarado caído el', 18, 'f'], ['Declarado por', 20, 't'], ['Nota', 36, 't'], ['Registrada el', 14, 'f'], ['Registrada por', 20, 't']],
+      filas: allCaidas().sort((a, b) => (Number(b.caida) || 0) - (Number(a.caida) || 0)).map(s => [s.fecha, s.cliente, s.telefono, s.deal, s.stock, s.reparto.map(nombreParte).join(', '), s.gananciaBruta || '', diaDe(s.caida), quien(s.caidaPor), s.nota, regDate(s), quien(s.registradoPor)])
     }];
   }
+  const diaDe = (ms) => { const d = new Date(Number(ms)); return Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   // los cheques en espera, del más antiguo al más nuevo; un vendedor solo lleva los de sus ventas
   function hojaPendientes() {
     const sinVer = soyBdc() ? ['Broker Fee', 'Préstamo interno', 'Cobro del préstamo'] : [];
