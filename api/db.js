@@ -2,7 +2,7 @@
 //   GET  /api/db?since=N  -> documentos que cambiaron desde la versión N (lo que este usuario puede ver)
 //   POST /api/db          -> { op: set | update | delete | add, path, data }
 import { randomBytes } from 'node:crypto';
-import { sql, getUser, contexto, visible, puedeEscribir, esDoc, esColl, collOf, okPost, send, fail } from './_lib.js';
+import { sql, getUser, contexto, visible, puedeEscribir, dealRepetido, esDoc, esColl, collOf, okPost, send, fail } from './_lib.js';
 import { borrarArchivo } from './_pdf.js';
 
 const newId = () => randomBytes(15).toString('base64url');
@@ -42,6 +42,8 @@ export default async function handler(req, res) {
 
     const no = await puedeEscribir(user, ctx, op, path, data);
     if (no) return fail(res, 403, no);
+    const rep = await dealRepetido(op, path, data);
+    if (rep) return fail(res, 409, rep);
 
     let out;
     if (op === 'update') out = await sql`update docs set data = data || ${json}::jsonb, ver = nextval('docs_ver') where path = ${path} and not gone returning ver`;

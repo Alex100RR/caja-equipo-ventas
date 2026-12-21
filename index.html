@@ -2740,11 +2740,12 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
 
   // ---------- aviso de deal repetido al reportar ----------
   // Al escribir el número de deal se mira si ya hay una venta con ese número. Quien no recibe las ventas de los demás le pregunta
-  // al servidor (el mismo de «Buscar culpable»), que solo dice de quién es. No impide guardar: solo avisa y deja abrir la venta.
-  const dealYa = { t: 0, q: '' };
+  // al servidor (el mismo de «Buscar culpable»), que solo dice de quién es. Un deal que ya está en otra venta no se puede guardar otra vez
+  // (el servidor también lo impide); solo se deja pasar si la otra venta fue rechazada.
+  const dealYa = { t: 0, q: '', n: 0 };
   const dealKey = (v) => String(v == null ? '' : v).trim().toLowerCase();
   function dealPinta(lista) {
-    const box = $('sDealYa'); box.hidden = !lista.length;
+    const box = $('sDealYa'); box.hidden = !lista.length; dealYa.n = lista.filter(v => v.estado !== 'rechazada').length;
     const est = { aprobada: 'aprobada', pendiente: 'por aprobar', rechazada: 'rechazada', cancelada: 'cancelada' };
     box.replaceChildren(...lista.slice(0, 3).flatMap(v => {
       const mia = allSales().find(s => s.id === v.id);
@@ -2930,6 +2931,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     if (faltan.length) { [...faltan].reverse().forEach(([id]) => fieldErr(id, '')); return formMsg('sMsg', `Falta: ${faltan.map(([, t]) => t).join(', ')}.`, true); }
     const fecha = $('sFecha').value, cliente = $('sCliente').value.trim();
     if ($('sTel').value.replace(/\D/g, '').length < 10) return fieldErr('sTel', 'Escribe el teléfono completo del cliente, con sus 10 dígitos.');
+    if (dealYa.n && !(editing && dealKey(editing.deal) === dealKey($('sDeal').value))) return fieldErr('sDeal', 'Ese número de deal ya está registrado en otra venta: no se puede registrar dos veces. Abre la venta que ya existe para revisarla.');
     const bruta = brutaVal();
     const pTipo = prestTipo(), pMonto = pTipo ? Math.max(0, Number($('sPMonto').value) || 0) : 0;
     if (pTipo && !pMonto) return fieldErr('sPMonto', 'Escribe el monto del préstamo o elige «Sin préstamo».');

@@ -145,6 +145,22 @@ export function visible(user, ctx, path, data) {
   return data;
 }
 
+// Un número de deal no puede estar en dos ventas (vale para todos, también el administrador). Devuelve el aviso, o '' si se puede guardar.
+// Corregir una venta sin tocarle el deal siempre se puede; una venta rechazada no bloquea que se vuelva a reportar.
+const dealK = (v) => String(v ?? '').trim().toLowerCase();
+export async function dealRepetido(op, path, data) {
+  if (!/^vendedores\/[^/]+\/ventas\/[^/]+$/.test(path) || op === 'delete' || data.deal === undefined || data.borrada) return '';
+  const k = dealK(data.deal);
+  if (!k) return '';
+  if (op !== 'add') { const a = await sql`select data from docs where path = ${path} and not gone`; if (a.length && dealK(a[0].data.deal) === k) return ''; }
+  const otras = (await sql`select path, data from docs where not gone and path like 'vendedores/%/ventas/%'`).filter(r => r.path !== path && !r.data.borrada && dealK(r.data.deal) === k);
+  for (const o of otras) {
+    const ap = await sql`select data from docs where path = ${'aprobaciones/' + o.path.split('/')[3]} and not gone`;
+    if (!(ap.length && ap[0].data.estado === 'rechazada')) return 'ese número de deal ya está registrado en otra venta';
+  }
+  return '';
+}
+
 // ¿Puede escribir? Devuelve un mensaje de error, o '' si puede.
 export async function puedeEscribir(user, ctx, op, path, data) {
   if (user.isAdmin) return '';
