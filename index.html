@@ -545,6 +545,14 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
   td:has(> a.tel) { order: 2; flex: 1 1 100%; } #tPrest td:nth-child(2) { order: -1; }
 }
 #tSaldos .row-actions .sub { margin: 0; }
+.pay-neg { margin-top: 16px; } .pay-neg .saldo { margin-bottom: 14px; } .pay-neg .saldo strong { color: var(--text, inherit); } .pay-neg h3 { margin: 0 0 4px; font-size: var(--t2); } .pay-neg > .sub { margin-bottom: 8px; }
+.pay-neg ul { list-style: none; margin: 0 0 12px; padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.pay-neg li + li { border-top: 1px solid var(--line); }
+.pay-neg label, .pay-neg .nopay { display: flex; gap: 12px; align-items: center; padding: 10px 12px; min-height: 44px; }
+.pay-neg label { cursor: pointer; } .pay-neg input[type=checkbox] { width: 20px; height: 20px; flex: none; margin: 0; }
+.pay-neg .quien { flex: 1; min-width: 0; overflow-wrap: anywhere; } .pay-neg .quien .sub { display: block; margin: 0; }
+.pay-neg .cuanto { flex: none; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pay-neg .nopay { opacity: .85; } .pay-neg .nopay .pill { margin-top: 4px; white-space: normal; }
 @media (max-width: 820px) { #tSaldos tr { --m: 165px; } #tDisp td { overflow-wrap: anywhere; } #tDisp td * { white-space: normal; } }
 
 /* pestañas, periodo y cifras con el azul de la app */
@@ -1039,6 +1047,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
           <label class="f">Fecha<input type="date" id="gFecha"></label>
           <label class="f">Nota<input type="text" id="gNota" placeholder="Opcional" autocomplete="off"></label>
         </div>
+        <div class="pay-neg" id="gNeg"></div>
         <div class="form-actions" style="margin-top:14px">
           <button class="btn" type="submit" id="gSubmit">Registrar pago</button>
           <button class="btn ghost" type="button" id="gTodo">Usar todo lo disponible</button>
@@ -1046,7 +1055,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
         </div>
       </form>
     </div>
-    <div class="panel">
+    <div class="panel" id="saldosPanel">
       <div class="ph">Saldo por vendedor <small>saldo al día de hoy, con todas las fechas</small></div>
       <div class="tbl-wrap"><table>
         <thead><tr><th>Vendedor</th><th class="r">Ya pagado</th><th class="r">Disponible para cobrar</th><th class="r">Cheques pendientes</th><th class="r">Total a pagar</th></tr></thead>
@@ -1584,11 +1593,26 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   // Negocios que componen lo disponible para cobrar de un vendedor. Los pagos no dicen a qué venta corresponden:
   // se aplican a los cheques disponibles más antiguos primero, y lo que falta por cubrir suma justo lo disponible.
   const dispDesde = (s) => (state.chq[s.id] || {}).fecha || s.chequeFecha || s.fecha;
+  // Un pago puede decir qué negocios cubre (ventas: [{ id, monto }]): eso se aplica a esos negocios. Lo demás (pagos sin negocio, publicidad)
+  // sigue yendo a los más antiguos primero.
+  const negociosDe = (g) => (Array.isArray(g.ventas) ? g.ventas : []).filter(x => x && typeof x.id === 'string' && Number(x.monto) > 0);
   const repartoCobros = (vid) => {
-    let pagado = pagadoA(vid) + cargosDe(vid);   // la publicidad cubre ventas igual que un pago
-    return partsOf(vid).filter(cobrable).sort((a, b) => dispDesde(a).localeCompare(dispDesde(b)) || a.fecha.localeCompare(b.fecha)).map(s => {
-      const usa = Math.min(Math.max(pagado, 0), gan(s)); pagado -= usa;
-      return { s, total: gan(s), falta: Math.round((gan(s) - usa) * 100) / 100 };
+    let suelto = cargosDe(vid);   // la publicidad cubre ventas igual que un pago
+    const directo = {};
+    state.pagos.filter(g => g.vendedorId === vid).forEach(g => {
+      let resto = g.monto;
+      negociosDe(g).forEach(x => { const m = Math.min(Number(x.monto), Math.max(resto, 0)); directo[x.id] = (directo[x.id] || 0) + m; resto -= m; });
+      suelto += resto;
+    });
+    const filas = partsOf(vid).filter(cobrable).sort((a, b) => dispDesde(a).localeCompare(dispDesde(b)) || a.fecha.localeCompare(b.fecha)).map(s => {
+      const d = directo[s.id] || 0, usa = Math.min(d, gan(s)); delete directo[s.id];
+      suelto += d - usa;   // si el negocio ahora vale menos, lo que sobra cubre otros
+      return { s, total: gan(s), usa };
+    });
+    suelto += sum(Object.values(directo), x => x);   // negocios que ya no cuentan (borrados, cancelados): ese dinero cubre otros
+    return filas.map(f => {
+      const u = Math.min(Math.max(suelto, 0), f.total - f.usa); suelto -= u;
+      return { s: f.s, total: f.total, falta: Math.round((f.total - f.usa - u) * 100) / 100 };
     });
   };
   // tarjeta de Resumen que abre su lista de negocios
@@ -2709,8 +2733,45 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   }
 
   let payOpen = null, payVal = '', payErr = '';
+  // negocios elegidos para el pago que se está registrando
+  let paySel = new Set(), paySelDe = '';
+  const payFaltan = (vid) => vid && !ocultaDisp(vid) ? repartoCobros(vid).filter(x => x.falta > 0) : [];
+  // con el cheque ya disponible, pero el cliente debe el préstamo interno: no se puede cobrar
+  const payTrabados = (vid) => vid ? partsOf(vid).filter(s => okSale(s) && gan(s) > 0 && (s.metodo !== 'cheque' || chqEst(s) === 'cobrado') && debePrestamo(s)) : [];
+  function renderPayNeg() {
+    const box = $('gNeg'), vid = $('gVend').value;
+    if (paySelDe !== vid) { paySel = new Set(); paySelDe = vid; }
+    if (!vid) return box.replaceChildren();
+    if (ocultaDisp(vid)) return box.replaceChildren(el('span', { class: 'sub', text: 'Los negocios por cobrar de este vendedor solo los ve el administrador.' }));
+    const faltan = payFaltan(vid), trab = payTrabados(vid);
+    paySel = new Set([...paySel].filter(id => faltan.some(x => x.s.id === id)));
+    const quien = (s, extra) => el('span', { class: 'quien' }, [s.cliente || 'Sin nombre',
+      el('span', { class: 'sub', text: [s.deal ? 'Deal ' + s.deal : 'Sin número de deal', 'Venta del ' + fmtDate(s.fecha), numCheque(s) ? 'Cheque No. ' + numCheque(s) : ''].filter(Boolean).join(' · ') }), extra || null]);
+    const suma = sum(faltan.filter(x => paySel.has(x.s.id)), x => x.falta);
+    const enEspera = sum(partsOf(vid).filter(s => okSale(s) && !cobrable(s)), gan), dv = disponibleDe(vid);
+    const kids = [el('span', { class: 'sub saldo' }, ['Disponible para cobrar ', el('strong', dv < 0 ? { class: 'neg', text: money(dv) } : { text: money(dv) }),
+      ` · Ya pagado ${money(pagadoA(vid))} · Cheques pendientes ${money(enEspera)}${cargoDe(vid) ? ` · Ya descontados ${money(cargoDe(vid))} de publicidad` : ''}`]),
+      el('h3', { text: 'Negocios disponibles para cobrar' }),
+      el('span', { class: 'sub', text: faltan.length ? (paySel.size ? `Elegidos ${paySel.size} de ${faltan.length} · ${money(suma)}` : `Marca los negocios que vas a pagar: el monto se llena solo. ${faltan.length} por cobrar · ${money(sum(faltan, x => x.falta))}`) : `${vendName(vid)} no tiene negocios disponibles para cobrar.` })];
+    if (faltan.length) kids.push(el('ul', {}, faltan.map(({ s, total, falta }) => {
+      const c = el('input', { type: 'checkbox' }); c.checked = paySel.has(s.id);
+      c.addEventListener('change', () => {
+        c.checked ? paySel.add(s.id) : paySel.delete(s.id);
+        const t = sum(payFaltan(vid).filter(x => paySel.has(x.s.id)), x => x.falta);
+        $('gMonto').value = t > 0 ? Math.round(t * 100) / 100 : '';
+        renderPayNeg();
+      });
+      return el('li', {}, el('label', {}, [c, quien(s, falta < total ? el('span', { class: 'sub', text: `Ya se le pagaron ${money(total - falta)} de ${money(total)}` }) : null), el('span', { class: 'cuanto', text: money(falta) })]));
+    })));
+    if (trab.length) kids.push(el('h3', { text: 'Con préstamo interno: no se pueden cobrar' }),
+      el('ul', {}, trab.map(s => el('li', {}, el('div', { class: 'nopay' }, [
+        quien(s, el('span', { class: 'pill bad', text: `Tiene préstamo interno${prestTxt(s)} sin pagar · no se puede cobrar hasta que el cliente lo pague` })),
+        el('span', { class: 'cuanto', text: money(gan(s)) })])))));
+    box.replaceChildren(...kids);
+  }
   function renderPagos() {
     $('payPanel').hidden = !gestiona();
+    $('saldosPanel').hidden = gestiona();   // quien registra pagos ya ve el saldo y los negocios de cada vendedor en el formulario
     // un miembro anterior solo sigue en la lista de saldos si tiene ventas o pagos
     const vs = sortedProfiles().filter(v => !state.isAdmin ? v.id === meId() : (v.baja ? false : planOf(v.id)) || partsOf(v.id).length || pagadoA(v.id));
     if (state.isAdmin) {
@@ -2718,6 +2779,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       g.replaceChildren(...(vs.length ? vs.map(v => el('option', { value: v.id, text: `${v.nombre || 'Sin nombre'} · disponible ${money(disponibleDe(v.id))}` })) : [el('option', { value: '', text: 'Aún no hay vendedores' })]));
       if (vs.some(v => v.id === cur)) g.value = cur;
       if (!$('gFecha').value) $('gFecha').value = today();
+      renderPayNeg();
     }
     // pago rápido desde la fila del vendedor: solo se escribe el monto, la fecha es la de hoy
     const pagoCell = (v) => {
@@ -2759,7 +2821,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     $('tPagos').replaceChildren(...(list.length ? list.map(g => el('tr', {}, [
       el('td', { class: 'num', text: /^\d{4}-\d{2}-\d{2}$/.test(g.fecha) ? fmtDate(g.fecha) : '—' }),
       el('td', { text: vendName(g.vendedorId) }),
-      el('td', { text: g.nota || '—' }),
+      el('td', {}, [g.nota || (negociosDe(g).length ? '' : '—'), negociosDe(g).length ? el('span', { class: 'sub', text: (negociosDe(g).length === 1 ? 'Negocio: ' : 'Negocios: ') + negociosDe(g).map(x => { const s = allVentas().find(v => v.id === x.id); return s ? (s.cliente || 'Sin nombre') + (s.deal ? ' (deal ' + s.deal + ')' : '') : 'negocio que ya no está'; }).join(', ') }) : null]),
       el('td', { class: 'r', text: money(g.monto) }),
       el('td', { class: 'acts' }, gestiona() ? el('div', { class: 'row-actions' }, armedDelete('Borrar', () => db.doc('pagos/' + g.id).delete())) : null)
     ])) : [state.periodL !== 'todo' ? emptyRow(5, 'No hay pagos en estas fechas', 'Elige otro periodo arriba, o «Todo» para verlos todos.') : emptyRow(5, 'Aún no hay pagos registrados', gestiona() ? 'Registra arriba cada pago que le hagas a un vendedor.' : 'Aquí verás cada pago que te haga el administrador.')]));
@@ -3064,7 +3126,8 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   $('tCon').addEventListener('change', saveTarifas);
   $('tSin').addEventListener('change', saveTarifas);
 
-  $('gTodo').addEventListener('click', () => { const d = disponibleDe($('gVend').value); $('gMonto').value = d > 0 ? d : ''; });
+  $('gTodo').addEventListener('click', () => { const vid = $('gVend').value, d = disponibleDe(vid); $('gMonto').value = d > 0 ? d : ''; paySelDe = vid; paySel = new Set(d > 0 ? payFaltan(vid).map(x => x.s.id) : []); renderPayNeg(); });
+  $('gVend').addEventListener('change', () => { $('gMonto').value = ''; renderPayNeg(); });
   $('payForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!db || !state.isAdmin) return;
@@ -3074,11 +3137,14 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     if (!fecha) return formMsg('gMsg', 'Pon la fecha del pago.', true);
     const disp = disponibleDe(vid);
     if (monto > disp + 0.005) return formMsg('gMsg', `El monto supera lo disponible de ${vendName(vid)} (${money(disp)}).`, true);
+    // el monto se reparte entre los negocios marcados, en el orden de la lista; si sobra, cubre los más antiguos
+    let resto = monto; const ventas = [];
+    payFaltan(vid).filter(x => paySelDe === vid && paySel.has(x.s.id)).forEach(x => { const m = Math.round(Math.min(resto, x.falta) * 100) / 100; if (m > 0) { ventas.push({ id: x.s.id, monto: m }); resto -= m; } });
     $('gSubmit').disabled = true;
     try {
-      await db.collection('pagos').add({ vendedorId: vid, monto, fecha, nota: $('gNota').value.trim(), creado: Date.now(), por: state.uid });
-      formMsg('gMsg', `Pago registrado: ${money(monto)} a ${vendName(vid)}.`);
-      $('gMonto').value = ''; $('gNota').value = '';
+      await db.collection('pagos').add({ vendedorId: vid, monto, fecha, nota: $('gNota').value.trim(), creado: Date.now(), por: state.uid, ...(ventas.length ? { ventas } : {}) });
+      formMsg('gMsg', `Pago registrado: ${money(monto)} a ${vendName(vid)}${ventas.length ? ` · ${ventas.length} ${ventas.length === 1 ? 'negocio' : 'negocios'}` : ''}.`);
+      $('gMonto').value = ''; $('gNota').value = ''; paySel = new Set(); renderPayNeg();
     } catch (err) { formMsg('gMsg', 'No se pudo guardar: ' + (err && err.message || 'error'), true); }
     $('gSubmit').disabled = false;
   });
