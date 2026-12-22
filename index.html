@@ -545,6 +545,7 @@ main, .view, .cols, .cols.even, .login { grid-template-columns: minmax(0, 1fr); 
   td:has(> a.tel) { order: 2; flex: 1 1 100%; } #tPrest td:nth-child(2) { order: -1; }
 }
 #tSaldos .row-actions .sub { margin: 0; }
+.pago-neg { list-style: none; margin: 4px 0 0; padding: 0; } .pago-neg li { padding: 3px 0; } .pago-neg li .sub { display: inline; margin: 0 8px; } .pago-neg strong { white-space: nowrap; }
 .pay-neg { margin-top: 16px; } .pay-neg .saldo { margin-bottom: 14px; } .pay-neg .saldo strong { color: var(--text, inherit); } .pay-neg h3 { margin: 0 0 4px; font-size: var(--t2); } .pay-neg > .sub { margin-bottom: 8px; }
 .pay-neg ul { list-style: none; margin: 0 0 12px; padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .pay-neg li + li { border-top: 1px solid var(--line); }
@@ -1066,7 +1067,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     <div class="panel">
       <div class="ph">Pagos registrados <small id="pagosLbl"></small></div>
       <div class="tbl-wrap"><table>
-        <thead><tr><th>Fecha</th><th>Vendedor</th><th>Nota</th><th class="r">Monto</th><th></th></tr></thead>
+        <thead><tr><th>Fecha</th><th>Vendedor</th><th>Negocios pagados y nota</th><th class="r">Monto</th><th></th></tr></thead>
         <tbody id="tPagos"></tbody>
       </table></div>
     </div>
@@ -2842,7 +2843,8 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     $('tPagos').replaceChildren(...(list.length ? list.map(g => el('tr', {}, [
       el('td', { class: 'num', text: /^\d{4}-\d{2}-\d{2}$/.test(g.fecha) ? fmtDate(g.fecha) : '—' }),
       el('td', { text: vendName(g.vendedorId) }),
-      el('td', {}, [g.nota || (negociosDe(g).length ? '' : '—'), negociosDe(g).length ? el('span', { class: 'sub', text: (negociosDe(g).length === 1 ? 'Negocio: ' : 'Negocios: ') + negociosDe(g).map(x => { const s = allVentas().find(v => v.id === x.id); return s ? (s.cliente || 'Sin nombre') + (s.deal ? ' (deal ' + s.deal + ')' : '') : 'negocio que ya no está'; }).join(', ') }) : null]),
+      el('td', {}, [g.nota || (negociosDe(g).length ? '' : gestiona() ? '—' : 'No se indicó qué negocios cubre'), negociosDe(g).length ? el('ul', { class: 'pago-neg' }, negociosDe(g).map(x => { const s = allVentas().find(v => v.id === x.id);
+        return el('li', {}, [s ? (s.cliente || 'Sin nombre') : 'Negocio que ya no está', s ? el('span', { class: 'sub', text: [s.deal ? 'Deal ' + s.deal : '', 'Venta del ' + fmtDate(s.fecha)].filter(Boolean).join(' · ') }) : null, el('strong', { text: money(Number(x.monto)) })]); })) : null]),
       el('td', { class: 'r', text: money(g.monto) }),
       el('td', { class: 'acts' }, gestiona() ? el('div', { class: 'row-actions' }, [el('button', { class: 'btn ghost small', type: 'button', text: g.id === payEdit ? 'Editando…' : 'Editar', ...(g.id === payEdit ? { disabled: '' } : {}), onclick: () => editarPago(g) }), armedDelete('Borrar', () => db.doc('pagos/' + g.id).delete())]) : null)
     ])) : [state.periodL !== 'todo' ? emptyRow(5, 'No hay pagos en estas fechas', 'Elige otro periodo arriba, o «Todo» para verlos todos.') : emptyRow(5, 'Aún no hay pagos registrados', gestiona() ? 'Registra arriba cada pago que le hagas a un vendedor.' : 'Aquí verás cada pago que te haga el administrador.')]));
