@@ -1044,6 +1044,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       <form class="body" id="payForm" novalidate>
         <div class="form-grid">
           <label class="f w2">Vendedor<select id="gVend"></select></label>
+          <label class="f">Tipo de pago<select id="gTipo"><option value="">Pago de sus negocios</option><option value="bono">Bono o pago extra</option></select></label>
           <label class="f">Monto pagado<input type="number" id="gMonto" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></label>
           <label class="f">Fecha<input type="date" id="gFecha"></label>
           <label class="f">Nota<input type="text" id="gNota" placeholder="Opcional" autocomplete="off"></label>
@@ -1261,7 +1262,10 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   const chqCuando = (s) => (state.chq[s.id] || {}).fecha || '';
   const debePrestamo = (s) => Number(s.prestamoInterno) > 0 && !(state.chq[s.id] || {}).prestamoSaldado;
   const cobrable = (s) => okSale(s) && (s.metodo !== 'cheque' || chqEst(s) === 'cobrado') && !debePrestamo(s);
-  const pagadoA = (vid) => sum(state.pagos.filter(g => !vid || g.vendedorId === vid), g => g.monto);
+  const pagadoA = (vid) => sum(state.pagos.filter(g => !g.bono && (!vid || g.vendedorId === vid)), g => g.monto);
+  // bonos y pagos extra: no salen de lo que el vendedor tiene por cobrar; los pone la compañía y se restan de su ganancia el día del pago
+  const bonosEn = ([a, b]) => Math.round(sum(state.pagos.filter(g => g.bono && g.fecha >= a && g.fecha <= b), g => g.monto) * 100) / 100;
+  const conPagos = (vid) => state.pagos.some(g => g.vendedorId === vid);
   const cobradoDe = (vid) => sum(allVentas().filter(s => (!vid || s.vendedorId === vid) && cobrable(s)), gan);
   // publicidad que paga el vendedor (plan «paga su publicidad»): la calcula el servidor por día y se resta de lo disponible
   const cargoDe = (vid, range) => state.espect ? 0 : Math.round(sum(Object.entries((state.cargos[vid] || {}).dias || {}).filter(([d]) => !range || (d >= range[0] && d <= range[1])), x => x[1]) * 100) / 100;
@@ -1446,7 +1450,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     const tot = sum(list, r => r.g);
     renderFbDet(all, range, tot, pw);
     const okP = allSales().filter(s => okSale(s) && inRange(s, range));
-    const mia = sum(okP, s => s.gananciaBruta - (Number(s.prestamoInterno) || 0) - sum(s.reparto, r => aprobShare(s, r.vendedorId)));
+    const bon = bonosEn(range), mia = sum(okP, s => s.gananciaBruta - (Number(s.prestamoInterno) || 0) - sum(s.reparto, r => aprobShare(s, r.vendedorId))) - bon;
     $('fbMini').hidden = !all.length;
     $('fbGasto').textContent = money(tot);
     $('fbGastoS').textContent = list.length ? `${list.length} ${list.length === 1 ? 'campaña' : 'campañas'} con gasto` : 'Sin gasto en estas fechas';
@@ -1454,7 +1458,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     $('fbCpv').textContent = okP.length && cta ? money(cta / okP.length) : '—';
     $('fbCpvS').textContent = `${okP.length} ${okP.length === 1 ? 'venta aprobada' : 'ventas aprobadas'} de todo el equipo`;
     $('fbNeta').textContent = money(mia - cta); $('fbNeta').className = 'v' + (mia - cta < 0 ? ' neg' : '');
-    $('fbNetaS').textContent = `Ganancia de la compañía sin préstamos internos ${money(mia)} − anuncios ${money(cta)}` + (antes > 0 ? ` · no se restan ${money(antes)} gastados antes del ${fmtDate(PUB_DESDE)}` : '');
+    $('fbNetaS').textContent = `Ganancia de la compañía sin préstamos internos${bon ? ` ni bonos (${money(bon)})` : ''} ${money(mia)} − anuncios ${money(cta)}` + (antes > 0 ? ` · no se restan ${money(antes)} gastados antes del ${fmtDate(PUB_DESDE)}` : '');
     if (antes > 0) $('fbCpvS').textContent += ` · con el gasto desde el ${fmtDate(PUB_DESDE)}`;
     // barra: vista previa del archivo, aviso, o de qué fechas hay datos
     const acts = $('fbActs');
@@ -1601,7 +1605,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   const repartoCobros = (vid, sinPago) => {   // sinPago: el pago que se está editando, que se deja fuera
     let suelto = cargosDe(vid);   // la publicidad cubre ventas igual que un pago
     const directo = {};
-    state.pagos.filter(g => g.vendedorId === vid && g.id !== sinPago).forEach(g => {
+    state.pagos.filter(g => !g.bono && g.vendedorId === vid && g.id !== sinPago).forEach(g => {
       let resto = g.monto;
       negociosDe(g).forEach(x => { const m = Math.min(Number(x.monto), Math.max(resto, 0)); directo[x.id] = (directo[x.id] || 0) + m; resto -= m; });
       suelto += resto;
@@ -1826,15 +1830,16 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       const okP = allSales().filter(s => okSale(s) && inRange(s, range));
       const bruta = sum(okP, s => s.gananciaBruta), vend = sum(inP, gan), prest = sum(okP, s => Number(s.prestamoInterno) || 0);
       $('kGan').textContent = state.period === 'hoy' ? 'Ganancia bruta de la compañía hoy' : `Ganancia bruta de la compañía ${pw}`;
-      $('vGan').textContent = money(bruta - vend);
-      $('sGan').textContent = `Broker Fee ${money(bruta)} − vendedores ${money(vend)} · ${okP.length} ${okP.length === 1 ? 'venta' : 'ventas'}${prest ? ` · quitando préstamos internos (${money(prest)}): ${money(bruta - vend - prest)}` : ''}`;
+      const bon = bonosEn(range);
+      $('vGan').textContent = money(bruta - vend - bon);
+      $('sGan').textContent = `Broker Fee ${money(bruta)} − vendedores ${money(vend)}${bon ? ` − bonos ${money(bon)}` : ''} · ${okP.length} ${okP.length === 1 ? 'venta' : 'ventas'}${prest ? ` · quitando préstamos internos (${money(prest)}): ${money(bruta - vend - bon - prest)}` : ''}`;
     }
     // la ganancia real del administrador: lo que le quedó a la compañía menos la publicidad gastada en las mismas fechas
     if (state.isAdmin && !scopeVend() && fbRows().length) {
-      const bruta = sum(allSales().filter(s => okSale(s) && inRange(s, range)), brutaCia), pub = Math.round(sum(fbRows(), r => fbCuenta(r, range)) * 100) / 100, real = Math.round((bruta - pub) * 100) / 100;
+      const bruta = sum(allSales().filter(s => okSale(s) && inRange(s, range)), brutaCia), bon = bonosEn(range), pub = Math.round(sum(fbRows(), r => fbCuenta(r, range)) * 100) / 100, real = Math.round((bruta - bon - pub) * 100) / 100;
       $('kGan').textContent = state.period === 'hoy' ? 'Ganancia real de la compañía hoy' : `Ganancia real de la compañía ${pw}`;
       $('vGan').textContent = money(real); $('vGan').className = 'v' + (real < 0 ? ' neg' : '') + (money(real).length > 7 ? ' larga' : '');
-      $('sGan').replaceChildren(el('strong', { class: 'resta', text: `Ganancia bruta ${money(bruta)} − publicidad ${money(pub)}` }), $('sGan').textContent);
+      $('sGan').replaceChildren(el('strong', { class: 'resta', text: `Ganancia bruta ${money(bruta)}${bon ? ` − bonos ${money(bon)}` : ''} − publicidad ${money(pub)}` }), $('sGan').textContent);
     }
     $('figPrest').hidden = false;
     // lo que se prestó para hacer los negocios y aún no se ha pagado. Es una deuda: no depende del periodo elegido
@@ -1865,9 +1870,9 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       // para el administrador: su ganancia (bruta − préstamo interno − vendedores) de las ventas del periodo cuyo cheque ya está disponible
       const conChq = allSales().filter(s => okSale(s) && inRange(s, range) && chqEst(s) === 'cobrado');
       const nOkP = allSales().filter(s => okSale(s) && inRange(s, range)).length;
-      const mia = sum(conChq, s => s.gananciaBruta - (Number(s.prestamoInterno) || 0) - sum(s.reparto, r => aprobShare(s, r.vendedorId)));
+      const bon = bonosEn(range), mia = sum(conChq, s => s.gananciaBruta - (Number(s.prestamoInterno) || 0) - sum(s.reparto, r => aprobShare(s, r.vendedorId))) - bon;
       $('vDisp').textContent = money(mia); $('vDisp').className = 'v ' + (mia < 0 ? 'neg' : 'pos');
-      $('sDisp').textContent = `${conChq.length} de ${nOkP} ${nOkP === 1 ? 'venta' : 'ventas'} con cheque disponible${state.espect ? '' : ` · el equipo tiene ${money(disponibleDe(''))} por cobrar`}`;
+      $('sDisp').textContent = `${conChq.length} de ${nOkP} ${nOkP === 1 ? 'venta' : 'ventas'} con cheque disponible${bon ? ` · ya restados ${money(bon)} de bonos` : ''}${state.espect ? '' : ` · el equipo tiene ${money(disponibleDe(''))} por cobrar`}`;
     }
     $('vDisp').classList.toggle('larga', $('vDisp').textContent.length > 7);   // con centavos no cabe al tamaño normal
     renderDisp(scopeVend()); renderPend([...porAprobar, ...esperaChq]);
@@ -2720,7 +2725,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     }) : [emptyRow(8, 'Aún no hay usuarios', 'Crea arriba a cada vendedor con su nombre, correo y plan.')]));
     $('antPanel').hidden = !ant.length;
     $('tAnt').replaceChildren(...ant.map(v => {
-      const limpio = !partsOf(v.id).length && !pagadoA(v.id);
+      const limpio = !partsOf(v.id).length && !conPagos(v.id);
       return el('tr', {}, [
         el('td', {}, [v.nombre || 'Sin nombre', v.telefono ? el('span', { class: 'sub', text: v.telefono }) : null]),
         el('td', { text: esAux(v.id) ? AUX[planOf(v.id)] : planOf(v.id) ? planNom(planOf(v.id)) : 'Sin plan' }),
@@ -2746,8 +2751,8 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     payEdit = g ? g.id : '';
     if (g) {
       $('gVend').value = g.vendedorId; $('gMonto').value = g.monto; $('gFecha').value = /^\d{4}-\d{2}-\d{2}$/.test(g.fecha) ? g.fecha : today(); $('gNota').value = g.nota || '';
-      paySelDe = g.vendedorId; paySel = new Set(negociosDe(g).map(x => x.id));
-    } else { $('gMonto').value = ''; $('gNota').value = ''; $('gFecha').value = today(); paySel = new Set(); }
+      paySelDe = g.vendedorId; paySel = new Set(negociosDe(g).map(x => x.id)); $('gTipo').value = g.bono ? 'bono' : '';
+    } else { $('gMonto').value = ''; $('gNota').value = ''; $('gFecha').value = today(); $('gTipo').value = ''; paySel = new Set(); }
     formMsg('gMsg', '');
     renderPagos();
     if (g) { $('payPanel').scrollIntoView({ behavior: suave(), block: 'start' }); }
@@ -2757,7 +2762,10 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   function renderPayNeg() {
     const box = $('gNeg'), vid = $('gVend').value;
     if (paySelDe !== vid) { paySel = new Set(); paySelDe = vid; }
+    const bono = $('gTipo').value === 'bono';
+    $('gTodo').hidden = bono; $('gNota').placeholder = bono ? 'Motivo del bono' : 'Opcional';
     if (!vid) return box.replaceChildren();
+    if (bono) return box.replaceChildren(el('span', { class: 'sub', text: `Un bono o pago extra no sale de lo que ${vendName(vid)} tiene por cobrar: lo pone la compañía. Se resta de la ganancia de la compañía en la fecha del pago.` }));
     if (ocultaDisp(vid)) return box.replaceChildren(el('span', { class: 'sub', text: 'Los negocios por cobrar de este vendedor solo los ve el administrador.' }));
     const faltan = payFaltan(vid), trab = payTrabados(vid);
     paySel = new Set([...paySel].filter(id => faltan.some(x => x.s.id === id)));
@@ -2789,7 +2797,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     $('payPanel').hidden = !gestiona();
     $('saldosPanel').hidden = gestiona();   // quien registra pagos ya ve el saldo y los negocios de cada vendedor en el formulario
     // un miembro anterior solo sigue en la lista de saldos si tiene ventas o pagos
-    const vs = sortedProfiles().filter(v => !state.isAdmin ? v.id === meId() : (v.baja ? false : planOf(v.id)) || partsOf(v.id).length || pagadoA(v.id));
+    const vs = sortedProfiles().filter(v => !state.isAdmin ? v.id === meId() : (v.baja ? false : planOf(v.id)) || partsOf(v.id).length || conPagos(v.id));
     if (state.isAdmin) {
       const g = $('gVend'); const cur = g.value || state.vend;
       g.replaceChildren(...(vs.length ? vs.map(v => el('option', { value: v.id, text: `${v.nombre || 'Sin nombre'} · disponible ${money(disponibleDe(v.id))}` })) : [el('option', { value: '', text: 'Aún no hay vendedores' })]));
@@ -2798,7 +2806,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       if (payEdit && !pagoEdit()) { payEdit = ''; $('gMonto').value = ''; $('gNota').value = ''; }   // lo borraron mientras se editaba
       const ge = pagoEdit();
       if (ge) g.value = ge.vendedorId;
-      g.disabled = !!ge; $('gCancel').hidden = !ge;
+      g.disabled = !!ge; $('gTipo').disabled = !!ge; $('gCancel').hidden = !ge;
       $('payTit').textContent = ge ? 'Cambiar un pago registrado' : 'Registrar pago a un vendedor';
       $('gSubmit').textContent = ge ? 'Guardar cambios' : 'Registrar pago';
       renderPayNeg();
@@ -2843,7 +2851,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     $('tPagos').replaceChildren(...(list.length ? list.map(g => el('tr', {}, [
       el('td', { class: 'num', text: /^\d{4}-\d{2}-\d{2}$/.test(g.fecha) ? fmtDate(g.fecha) : '—' }),
       el('td', { text: vendName(g.vendedorId) }),
-      el('td', {}, [g.nota || (negociosDe(g).length ? '' : gestiona() ? '—' : 'No se indicó qué negocios cubre'), negociosDe(g).length ? el('ul', { class: 'pago-neg' }, negociosDe(g).map(x => { const s = allVentas().find(v => v.id === x.id);
+      el('td', {}, [g.bono ? el('span', { class: 'pill', text: 'Bono o pago extra' }) : null, g.bono ? (g.nota ? ' ' + g.nota : '') : g.nota || (negociosDe(g).length ? '' : gestiona() ? '—' : 'No se indicó qué negocios cubre'), negociosDe(g).length ? el('ul', { class: 'pago-neg' }, negociosDe(g).map(x => { const s = allVentas().find(v => v.id === x.id);
         return el('li', {}, [s ? (s.cliente || 'Sin nombre') : 'Negocio que ya no está', s ? el('span', { class: 'sub', text: [s.deal ? 'Deal ' + s.deal : '', 'Venta del ' + fmtDate(s.fecha)].filter(Boolean).join(' · ') }) : null, el('strong', { text: money(Number(x.monto)) })]); })) : null]),
       el('td', { class: 'r', text: money(g.monto) }),
       el('td', { class: 'acts' }, gestiona() ? el('div', { class: 'row-actions' }, [el('button', { class: 'btn ghost small', type: 'button', text: g.id === payEdit ? 'Editando…' : 'Editar', ...(g.id === payEdit ? { disabled: '' } : {}), onclick: () => editarPago(g) }), armedDelete('Borrar', () => db.doc('pagos/' + g.id).delete())]) : null)
@@ -3152,6 +3160,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
   $('gTodo').addEventListener('click', () => { const vid = $('gVend').value, d = dispPago(vid); $('gMonto').value = d > 0 ? d : ''; paySelDe = vid; paySel = new Set(d > 0 ? payFaltan(vid).map(x => x.s.id) : []); renderPayNeg(); });
   $('gVend').addEventListener('change', () => { $('gMonto').value = ''; renderPayNeg(); });
   $('gCancel').addEventListener('click', () => editarPago(null));
+  $('gTipo').addEventListener('change', () => { $('gMonto').value = ''; paySel = new Set(); renderPayNeg(); });
   $('payForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!db || !state.isAdmin) return;
@@ -3159,20 +3168,20 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     if (!vid) return formMsg('gMsg', 'Elige un vendedor.', true);
     if (!(monto > 0)) return formMsg('gMsg', 'Pon el monto pagado.', true);
     if (!fecha) return formMsg('gMsg', 'Pon la fecha del pago.', true);
-    const disp = dispPago(vid);
-    if (monto > disp + 0.005) return formMsg('gMsg', `El monto supera lo disponible de ${vendName(vid)} (${money(disp)}).`, true);
+    const bono = $('gTipo').value === 'bono', disp = dispPago(vid);
+    if (!bono && monto > disp + 0.005) return formMsg('gMsg', `El monto supera lo disponible de ${vendName(vid)} (${money(disp)}). Si es un bono o un pago extra, elígelo en «Tipo de pago».`, true);
     // el monto se reparte entre los negocios marcados, en el orden de la lista; si sobra, cubre los más antiguos
     let resto = monto; const ventas = [];
-    payFaltan(vid).filter(x => paySelDe === vid && paySel.has(x.s.id)).forEach(x => { const m = Math.round(Math.min(resto, x.falta) * 100) / 100; if (m > 0) { ventas.push({ id: x.s.id, monto: m }); resto -= m; } });
+    payFaltan(vid).filter(x => !bono && paySelDe === vid && paySel.has(x.s.id)).forEach(x => { const m = Math.round(Math.min(resto, x.falta) * 100) / 100; if (m > 0) { ventas.push({ id: x.s.id, monto: m }); resto -= m; } });
     $('gSubmit').disabled = true;
     try {
       const ge = pagoEdit();
       if (payEdit && !ge) throw new Error('ese pago ya no existe');
       if (ge) await db.doc('pagos/' + ge.id).update({ monto, fecha, nota: $('gNota').value.trim(), ventas, cambiado: Date.now(), cambiadoPor: state.uid });
-      else await db.collection('pagos').add({ vendedorId: vid, monto, fecha, nota: $('gNota').value.trim(), creado: Date.now(), por: state.uid, ...(ventas.length ? { ventas } : {}) });
+      else await db.collection('pagos').add({ vendedorId: vid, monto, fecha, nota: $('gNota').value.trim(), creado: Date.now(), por: state.uid, ...(ventas.length ? { ventas } : {}), ...(bono ? { bono: true } : {}) });
       payEdit = '';
-      formMsg('gMsg', `${ge ? 'Pago cambiado' : 'Pago registrado'}: ${money(monto)} a ${vendName(vid)}${ventas.length ? ` · ${ventas.length} ${ventas.length === 1 ? 'negocio' : 'negocios'}` : ''}.`);
-      $('gMonto').value = ''; $('gNota').value = ''; paySel = new Set(); renderPagos();
+      formMsg('gMsg', `${bono ? (ge ? 'Bono cambiado' : 'Bono registrado') : ge ? 'Pago cambiado' : 'Pago registrado'}: ${money(monto)} a ${vendName(vid)}${ventas.length ? ` · ${ventas.length} ${ventas.length === 1 ? 'negocio' : 'negocios'}` : ''}.`);
+      $('gMonto').value = ''; $('gNota').value = ''; $('gTipo').value = ''; paySel = new Set(); renderPagos();
     } catch (err) { formMsg('gMsg', 'No se pudo guardar: ' + (err && err.message || 'error'), true); }
     $('gSubmit').disabled = false;
   });
