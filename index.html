@@ -1923,7 +1923,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       d: sum(partsOf(v.id).filter(s => okSale(s) && inRange(s, range)), gan) }));
     const rankList = (id, key, fmt) => {
       // un usuario dado de baja solo sale si vendió o ganó algo en el periodo que se mira
-      const rows = rk.filter(r => !esAux(r.v.id) && !esIndep(r.v.id) && !(r.v.baja && !r.n && !r.d)).sort((a, b) => b[key] - a[key] || (a.v.nombre || '').localeCompare(b.v.nombre || ''));
+      const rows = rk.filter(r => !esAux(r.v.id) && !esIndep(r.v.id) && !r.v.fuera && !(r.v.baja && !r.n && !r.d)).sort((a, b) => b[key] - a[key] || (a.v.nombre || '').localeCompare(b.v.nombre || ''));
       const max = Math.max(0, ...rows.map(r => r[key]));
       $(id).replaceChildren(...(rows.length ? rows.map((r, i) => el('li', state.isAdmin ? { class: 'abre' + (vendSel === r.v.id ? ' me' : ''), onclick: () => abrirVend(r.v.id) } : r.v.id === meId() ? { class: 'me' } : {}, [
         el('span', { class: 'pos', text: String(i + 1) }),
@@ -2709,6 +2709,10 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
         ]);
       }
       const all = partsOf(v.id), vv = all.filter(okSale);
+      // no cuenta como vendedor: sin cargo de publicidad, fuera de la división del gasto y de los rankings
+      const fueraChk = (v) => { const c = el('input', { type: 'checkbox' }); c.checked = !!v.fuera;
+        c.addEventListener('change', () => db.doc('vendedores/' + v.id).update({ fuera: c.checked }).catch(fail));
+        return el('label', { class: 'sub', style: 'display:flex;gap:8px;align-items:center;margin-top:8px;cursor:pointer' }, [c, 'No cuenta como vendedor: sin publicidad ni rankings']); };
       const canRemove = v.id !== meId();
       return el('tr', {}, [
         el('td', {}, [v.nombre || 'Sin nombre', v.telefono ? el('span', { class: 'sub', text: v.telefono }) : null,
@@ -2716,7 +2720,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
           !v.manual && !planOf(v.id) && v.id !== meId() ? el('span', { class: 'sub', text: 'Dale acceso en el usuario que tenga ese correo.' }) : null]),
         el('td', {}, correoCell(v)),
         el('td', { class: 'solo-nube' }, tipo),
-        el('td', {}, esIndep(v.id) ? 'Todo el Broker Fee' : esAux(v.id) ? (esBdc(v.id) ? 'Monto fijo en cada venta' : 'El monto de cada venta') : (esAdmin(v) || esEspect(v)) && !planOf(v.id) ? '—' : sel),
+        el('td', {}, esIndep(v.id) ? 'Todo el Broker Fee' : esAux(v.id) ? (esBdc(v.id) ? 'Monto fijo en cada venta' : 'El monto de cada venta') : (esAdmin(v) || esEspect(v)) && !planOf(v.id) ? '—' : [sel, admina() && PLANES[planOf(v.id)] ? fueraChk(v) : null]),
         el('td', {}, cuenta),
         el('td', { class: 'r', text: String(vv.filter(s => cuentaPara(s, v.id)).length) }),
         el('td', { class: 'r', text: money(sum(vv, gan)) }),

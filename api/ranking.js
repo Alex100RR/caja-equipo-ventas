@@ -10,6 +10,7 @@ export function ranking(rows, desde, hasta) {
     v.partes.forEach(([id, g], i) => { const x = t[id] = t[id] || [0, 0]; if (cuenta) { if (!i) x[0]++; x[1] += g; } });
   }
   for (const { id, plan } of agrupar(rows).planes || []) if (['bdc', 'asistente', 'independiente'].includes(plan)) delete t[id];   // ni el BDC ni el asistente venden, y el independiente no compite: no entran en el ranking
+  for (const p of agrupar(rows).vendedores || []) if (p.fuera) delete t[p.id];   // marcado «no cuenta como vendedor»
   for (const x of Object.values(t)) x[1] = centavos(x[1]);
   return t;
 }

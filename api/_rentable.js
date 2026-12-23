@@ -7,7 +7,7 @@ const dias = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1;
 export function rentabilidad(rows, vid, desde, hasta) {
   const de = agrupar(rows);
   const perfiles = new Map((de.vendedores || []).map(p => [p.id, p])), planes = new Map((de.planes || []).map(p => [p.id, p.plan]));
-  const activos = [...perfiles.values()].filter(p => !p.baja && ['con_publicidad', 'sin_publicidad'].includes(planes.get(p.id)));
+  const activos = [...perfiles.values()].filter(p => !p.baja && !p.fuera && ['con_publicidad', 'sin_publicidad'].includes(planes.get(p.id)));
   if (planes.get(vid) !== 'sin_publicidad' || !activos.some(p => p.id === vid)) return null;
 
   let bruta = 0;
