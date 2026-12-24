@@ -1714,7 +1714,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
         el('td', { class: 'num' }, [fmtDate(lim), el('span', { class: 'sub' + (v ? ' neg' : ''), text: v ? `Venció hace ${ds(-quedan)}` : quedan ? `Quedan ${ds(quedan)}`.replace('Quedan 1 ', 'Queda 1 ') : 'Vence hoy' })]),
         el('td', { class: 'r', text: s.gananciaBruta ? money(s.gananciaBruta) : '—' }),
         el('td', { class: 'r', text: money(s.prestamoInterno) }),
-        el('td', {}, el('span', { class: 'pill ' + (v ? 'bad' : 'warn'), text: v ? (state.isAdmin ? 'No se puede cobrar el cheque' : 'No puedes cobrar el cheque') : waiting(s) ? 'Venta por aprobar' : chqEst(s) === 'cobrado' ? 'Cheque disponible' : 'Cheque en espera' }))
+        el('td', {}, el('span', { class: 'pill ' + (v ? 'bad' : 'warn'), text: v ? (state.isAdmin ? 'No se puede cobrar el cheque' : 'No puedes cobrar el cheque') : waiting(s) ? 'Venta por aprobar' : chqEst(s) === 'cobrado' ? 'Cheque recibido · no se cobra hasta pagar el préstamo' : 'Cheque en espera' }))
       ]);
     }));
   }
@@ -1868,11 +1868,13 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     if (ocultaDisp(scopeVend())) { $('vDisp').textContent = '—'; $('vDisp').className = 'v'; $('sDisp').textContent = `Solo lo ve el administrador · Ya pagado: ${money(pagadoA(scopeVend()))} · ganancia total ${money(sum(mine, gan))}`; }
     if (state.isAdmin && !scopeVend()) {
       // para el administrador: su ganancia (bruta − préstamo interno − vendedores) de las ventas del periodo cuyo cheque ya está disponible
-      const conChq = allSales().filter(s => okSale(s) && inRange(s, range) && chqEst(s) === 'cobrado');
+      // con préstamo interno sin pagar no está disponible, aunque el cheque ya tenga número
+      const conChq = allSales().filter(s => okSale(s) && inRange(s, range) && chqEst(s) === 'cobrado' && !debePrestamo(s));
+      const trab = allSales().filter(s => okSale(s) && inRange(s, range) && chqEst(s) === 'cobrado' && debePrestamo(s)).length;
       const nOkP = allSales().filter(s => okSale(s) && inRange(s, range)).length;
       const bon = bonosEn(range), mia = sum(conChq, s => s.gananciaBruta - (Number(s.prestamoInterno) || 0) - sum(s.reparto, r => aprobShare(s, r.vendedorId))) - bon;
       $('vDisp').textContent = money(mia); $('vDisp').className = 'v ' + (mia < 0 ? 'neg' : 'pos');
-      $('sDisp').textContent = `${conChq.length} de ${nOkP} ${nOkP === 1 ? 'venta' : 'ventas'} con cheque disponible${bon ? ` · ya restados ${money(bon)} de bonos` : ''}${state.espect ? '' : ` · el equipo tiene ${money(disponibleDe(''))} por cobrar`}`;
+      $('sDisp').textContent = `${conChq.length} de ${nOkP} ${nOkP === 1 ? 'venta' : 'ventas'} con cheque disponible${trab ? ` · ${trab} con cheque recibido ${trab === 1 ? 'espera' : 'esperan'} el pago de su préstamo interno` : ''}${bon ? ` · ya restados ${money(bon)} de bonos` : ''}${state.espect ? '' : ` · el equipo tiene ${money(disponibleDe(''))} por cobrar`}`;
     }
     $('vDisp').classList.toggle('larga', $('vDisp').textContent.length > 7);   // con centavos no cabe al tamaño normal
     renderDisp(scopeVend()); renderPend([...porAprobar, ...esperaChq]);
@@ -1974,6 +1976,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
     if (s.metodo === 'efectivo') return el('span', { class: 'pill mute', text: 'Efectivo' });
     if (s.metodo === 'transferencia') return el('span', { class: 'pill mute', text: 'Transferencia' });
     const e = chqEst(s);
+    if (e === 'cobrado' && debePrestamo(s)) return el('span', { class: 'pill warn', text: 'Préstamo interno por pagar' });
     return el('span', { class: 'pill ' + (e === 'cobrado' ? '' : e === 'rebotado' ? 'bad' : 'warn'), text: ({ pendiente: 'Cheque en espera', cobrado: 'Cheque disponible', rebotado: 'Cancelado' })[e] });
   }
 
@@ -2617,7 +2620,7 @@ a.pdf-ver { color: var(--link); font-weight: 600; }
       const row = el('tr', abreFicha(s), chqCells(s));
       row.append(el('td', { class: 'num', ...(numCheque(s) && s.chequeRecibido ? { 'data-nombre': 'Cheque recibido el' } : {}), text: fmtDate(chqCuando(s) || chqDate(s)) }));
       const debe = chqEst(s) === 'cobrado' && debePrestamo(s), saldo = chqEst(s) === 'cobrado' && Number(s.prestamoInterno) > 0 && !debe;
-      row.append(el('td', {}, [el('span', { class: 'pill ' + (chqEst(s) === 'rebotado' ? 'bad' : debe ? 'warn' : ''), text: chqEst(s) === 'rebotado' ? 'Cancelado' : debe ? 'Préstamo interno por pagar' : 'Disponible para cobrar' }),
+      row.append(el('td', {}, [el('span', { class: 'pill ' + (chqEst(s) === 'rebotado' ? 'bad' : debe ? 'warn' : ''), text: chqEst(s) === 'rebotado' ? 'Cancelado' : debe ? 'No disponible · préstamo interno por pagar' : 'Disponible para cobrar' }),
         debe || saldo ? el('span', { class: 'sub', text: `Préstamo interno${prestTxt(s)}${saldo ? ' · pagado' : ''}` }) : null]));
       row.append(el('td', { class: 'acts' }, gestiona() ? el('div', { class: 'row-actions' }, [
         debe ? el('button', { class: 'btn small', type: 'button', text: 'Préstamo pagado', onclick: () => setSaldo(s, true) }) : null,
